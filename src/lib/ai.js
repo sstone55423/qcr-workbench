@@ -13,12 +13,12 @@ export const AI_PROVIDERS = [
   { id: 'ollama', label: 'Local (Ollama)' },
   { id: 'qwen', label: 'Qwen (DashScope)' },
   { id: 'cerebras', label: 'Cerebras' },
-  // On-device, no key. Ranked ahead of Cloudflare so a private on-device option
-  // wins auto for keyless users; a configured cloud key still wins over both.
+  // On-device, no key. A configured cloud key still wins auto over these.
   { id: 'nano', label: 'Chrome Built-in (Gemini Nano)' },
   { id: 'webllm', label: 'Built-in AI (on-device)' },
   // Free, keyless, server-side (routes through this app's Worker → Workers AI).
-  // Ranked last: the auto fallback for a keyless user with no on-device option.
+  // OPT-IN ONLY: never chosen by auto, because it sends the prompt to this
+  // app's own server — see hasCredentials.
   { id: 'cloudflare', label: 'Cloudflare Workers AI (free)' },
 ];
 
@@ -33,18 +33,35 @@ export function hasCredentials(providerId, s) {
   // keyless user auto-defaults to it (and never to an unusable Nano).
   if (providerId === 'nano') return nanoUsable();
   if (providerId === 'webllm') return !!s.webllm_model;
-  // Keyless and always available when the app is served by its Worker (prod or
-  // `cf:dev`). In a plain Vite dev server there's no /api/ai backend.
-  if (providerId === 'cloudflare') return true;
+  // Keyless, but it routes the prompt through this app's own server, so it is
+  // available ONLY when the user has explicitly selected it — it must never be
+  // an automatic fallback. (In a plain Vite dev server there's no /api/ai.)
+  if (providerId === 'cloudflare') return s.ai_provider === 'cloudflare';
   return false;
 }
 
+// True when the user picked a specific provider (anything but auto).
+const explicitChoice = (s) => !!s.ai_provider && s.ai_provider !== 'auto';
+
+// An explicit choice is honored or fails — it never falls through to another
+// provider, so a prompt can't silently go somewhere the user didn't pick
+// (e.g. on-device selected but not set up yet). Only 'auto' searches the list.
 export function resolveProvider(s) {
-  if (s.ai_provider && s.ai_provider !== 'auto' && hasCredentials(s.ai_provider, s)) {
-    return s.ai_provider;
-  }
+  if (explicitChoice(s)) return hasCredentials(s.ai_provider, s) ? s.ai_provider : null;
   const found = AI_PROVIDERS.find(p => hasCredentials(p.id, s));
   return found ? found.id : null;
+}
+
+// Chrome's on-device AI reports availability asynchronously; when nothing has
+// resolved yet and Nano could be the answer (auto, or Nano chosen), wait for
+// the probe and resolve again so the first call doesn't lose the race.
+async function resolveProviderAsync(s) {
+  let provider = resolveProvider(s);
+  if (!provider && nanoSupported() && (!explicitChoice(s) || s.ai_provider === 'nano')) {
+    await primeNanoAvailability();
+    provider = resolveProvider(s);
+  }
+  return provider;
 }
 
 // Best-effort model label per provider, for provenance/accountability records.
@@ -75,14 +92,7 @@ export function getLastAIRun() { return lastAIRun; }
 // before/while generating. Returns { provider, label, model } or null if none.
 export async function resolveAIDescription(settings) {
   const s = settings || await appSettings.get();
-  let provider = resolveProvider(s);
-  // If we resolved to nothing or only the keyless Cloudflare fallback, but the
-  // user didn't explicitly pick Cloudflare and Chrome's on-device AI might be
-  // available, probe it and re-resolve so the more private option wins.
-  if (nanoSupported() && s.ai_provider !== 'cloudflare' && (!provider || provider === 'cloudflare')) {
-    await primeNanoAvailability();
-    provider = resolveProvider(s);
-  }
+  const provider = await resolveProviderAsync(s);
   return provider ? describeAI(provider, s) : null;
 }
 
@@ -155,16 +165,12 @@ async function invokeGemini({ apiKey, prompt }) {
 // language rather than the UI language (e.g. keyword extraction).
 export async function invokeAI({ prompt, jsonSchema = null, settings = null, skipLanguageDirective = false }) {
   const s = settings || await appSettings.get();
-  let provider = resolveProvider(s);
-  // Keyless default: if nothing resolved — or only the always-available Cloudflare
-  // fallback did — but Chrome's on-device AI is present and the user didn't
-  // explicitly choose Cloudflare, wait for the availability probe and retry so the
-  // more private on-device option wins (and the first call doesn't lose the race).
-  if (nanoSupported() && s.ai_provider !== 'cloudflare' && (!provider || provider === 'cloudflare')) {
-    await primeNanoAvailability();
-    provider = resolveProvider(s);
-  }
+  const provider = await resolveProviderAsync(s);
   if (!provider) {
+    if (explicitChoice(s)) {
+      const label = AI_PROVIDERS.find(p => p.id === s.ai_provider)?.label || s.ai_provider;
+      throw new Error(`The selected AI provider (${label}) is not set up yet. Finish its setup in Settings, or choose a different provider.`);
+    }
     throw new Error('No AI provider configured. Add an API key in Settings, or use the built-in on-device AI.');
   }
   lastAIRun = { ...describeAI(provider, s), at: new Date().toISOString() };

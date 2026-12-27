@@ -32,15 +32,22 @@ function b64ToBuf(b64) {
   return bytes;
 }
 
+// Every collection a backup carries. AuditEvent is included: the audit trail
+// (and the AI-acceptance provenance recorded in it) must survive a restore or
+// a move to another device. Backups written before it was added simply lack
+// the key and restore without events.
+const BACKUP_COLLECTIONS = ['Project', 'Scenario', 'Treatment', 'Snapshot', 'AuditEvent'];
+
+async function collectDump() {
+  const dump = {};
+  for (const name of BACKUP_COLLECTIONS) dump[name] = await db.entities[name].list();
+  dump.AppSettings = await appSettings.get();
+  return dump;
+}
+
 // Creates an encrypted backup file (JSON string) of all data, protected by its own passphrase.
 export async function createBackup(passphrase) {
-  const dump = {
-    Project: await db.entities.Project.list(),
-    Scenario: await db.entities.Scenario.list(),
-    Treatment: await db.entities.Treatment.list(),
-    Snapshot: await db.entities.Snapshot.list(),
-    AppSettings: await appSettings.get(),
-  };
+  const dump = await collectDump();
   const salt = randomSalt();
   const key = await deriveKey(passphrase, salt, CURRENT_ITERATIONS);
   const { iv, data } = await encryptJSON(key, dump);
@@ -60,13 +67,7 @@ export async function createBackup(passphrase) {
 // saved API key. Offered only as an opt-in, last-resort safeguard against losing
 // work to a forgotten passphrase. See DATA-PRIVACY.md.
 export async function createPlainBackup() {
-  const dump = {
-    Project: await db.entities.Project.list(),
-    Scenario: await db.entities.Scenario.list(),
-    Treatment: await db.entities.Treatment.list(),
-    Snapshot: await db.entities.Snapshot.list(),
-    AppSettings: await appSettings.get(),
-  };
+  const dump = await collectDump();
   return JSON.stringify({
     format: 'qcr-backup',
     version: 1,
@@ -117,7 +118,7 @@ export async function decryptBackup(fileText, passphrase) {
 // Writes a decrypted backup dump into the (unlocked) vault. Records keep their
 // ids; existing records with the same id are overwritten (merge).
 export async function importDump(dump) {
-  for (const name of ['Project', 'Scenario', 'Treatment', 'Snapshot']) {
+  for (const name of BACKUP_COLLECTIONS) {
     await importRecords(name, dump[name] || []);
   }
   if (dump.AppSettings && Object.keys(dump.AppSettings).length > 0) {
@@ -128,6 +129,7 @@ export async function importDump(dump) {
     scenarios: (dump.Scenario || []).length,
     treatments: (dump.Treatment || []).length,
     snapshots: (dump.Snapshot || []).length,
+    auditEvents: (dump.AuditEvent || []).length,
   };
 }
 

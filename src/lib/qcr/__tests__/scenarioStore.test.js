@@ -207,7 +207,9 @@ describe('backup roundtrip', () => {
     expect(await db.entities.Scenario.list()).toHaveLength(0);
 
     const counts = await restoreBackup(backupText, 'backup-pass-123');
-    expect(counts).toEqual({ projects: 1, scenarios: 1, treatments: 1, snapshots: 1 });
+    // Audit events ride along too, but they are written fire-and-forget, so
+    // their count isn't pinned here — backup.test.js covers the audit trail.
+    expect(counts).toMatchObject({ projects: 1, scenarios: 1, treatments: 1, snapshots: 1 });
     const restored = await db.entities.Scenario.list();
     expect(restored).toHaveLength(1);
     expect(restored[0].id).toBe(scenario.id);

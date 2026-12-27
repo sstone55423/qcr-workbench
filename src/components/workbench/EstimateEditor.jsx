@@ -10,12 +10,14 @@ import { Target } from 'lucide-react';
 // the React equivalent of v0's edit_estimate helper — plus a calibrated-
 // estimator entry mode: a 90% confidence interval that fills the three
 // points so the distribution's 5th–95th percentile range matches.
-export default function EstimateEditor({ labelKey, helpKey, estimate, onChange }) {
+// `probability` marks a factor bounded above by 1 (vulnerability, secondary-
+// loss probability).
+export default function EstimateEditor({ labelKey, helpKey, estimate, onChange, probability = false }) {
   const { t } = useI18n();
   const [ciOpen, setCiOpen] = useState(false);
   const [ciLower, setCiLower] = useState('');
   const [ciUpper, setCiUpper] = useState('');
-  const [ciError, setCiError] = useState(false);
+  const [ciError, setCiError] = useState(null); // i18n key of the message, or null
 
   const set = (field) => (e) => {
     const value = e.target.value === '' ? '' : Number(e.target.value);
@@ -23,12 +25,15 @@ export default function EstimateEditor({ labelKey, helpKey, estimate, onChange }
   };
 
   const applyCi = () => {
-    const filled = ciToEstimate(Number(ciLower), Number(ciUpper));
+    // An empty field is not zero — Number('') would silently read it as 0.
+    const lower = ciLower === '' ? NaN : Number(ciLower);
+    const upper = ciUpper === '' ? NaN : Number(ciUpper);
+    const filled = ciToEstimate(lower, upper, probability ? 1 : Infinity);
     if (!filled) {
-      setCiError(true);
+      setCiError(probability && upper > 1 ? 'assumptions.probabilityError' : 'assumptions.ciError');
       return;
     }
-    setCiError(false);
+    setCiError(null);
     onChange({ ...estimate, ...filled });
     setCiOpen(false);
   };
@@ -37,6 +42,7 @@ export default function EstimateEditor({ labelKey, helpKey, estimate, onChange }
     typeof estimate.minimum === 'number' && typeof estimate.most_likely === 'number' &&
     typeof estimate.maximum === 'number' &&
     estimate.minimum >= 0 && estimate.minimum <= estimate.most_likely && estimate.most_likely <= estimate.maximum;
+  const overOne = probability && typeof estimate.maximum === 'number' && estimate.maximum > 1;
 
   return (
     <div className="border border-border rounded-xl p-4">
@@ -58,6 +64,7 @@ export default function EstimateEditor({ labelKey, helpKey, estimate, onChange }
             <Input
               type="number"
               min="0"
+              max={probability ? '1' : undefined}
               step="any"
               value={estimate[field]}
               onChange={set(field)}
@@ -68,6 +75,9 @@ export default function EstimateEditor({ labelKey, helpKey, estimate, onChange }
       </div>
       {!ordered && (
         <p className="text-xs text-destructive mt-2">{t('assumptions.orderError')}</p>
+      )}
+      {overOne && (
+        <p className="text-xs text-destructive mt-2">{t('assumptions.probabilityError')}</p>
       )}
       <div className="mt-3">
         <label className="text-xs text-muted-foreground mb-1 block">{t('assumptions.rationaleLabel')}</label>
@@ -94,20 +104,20 @@ export default function EstimateEditor({ labelKey, helpKey, estimate, onChange }
           <div className="flex items-end gap-2 flex-wrap">
             <div>
               <label className="text-xs text-muted-foreground mb-1 block">{t('assumptions.ciLower')}</label>
-              <Input type="number" min="0" step="any" className="w-32 tabular-nums" value={ciLower} onChange={(e) => setCiLower(e.target.value)} />
+              <Input type="number" min="0" max={probability ? '1' : undefined} step="any" className="w-32 tabular-nums" value={ciLower} onChange={(e) => setCiLower(e.target.value)} />
             </div>
             <div>
               <label className="text-xs text-muted-foreground mb-1 block">{t('assumptions.ciUpper')}</label>
-              <Input type="number" min="0" step="any" className="w-32 tabular-nums" value={ciUpper} onChange={(e) => setCiUpper(e.target.value)} />
+              <Input type="number" min="0" max={probability ? '1' : undefined} step="any" className="w-32 tabular-nums" value={ciUpper} onChange={(e) => setCiUpper(e.target.value)} />
             </div>
             <Button variant="outline" size="sm" onClick={applyCi} className="text-xs">
               {t('assumptions.ciApply')}
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => { setCiOpen(false); setCiError(false); }} className="text-xs">
+            <Button variant="ghost" size="sm" onClick={() => { setCiOpen(false); setCiError(null); }} className="text-xs">
               {t('common.cancel')}
             </Button>
           </div>
-          {ciError && <p className="text-xs text-destructive">{t('assumptions.ciError')}</p>}
+          {ciError && <p className="text-xs text-destructive">{t(ciError)}</p>}
         </div>
       )}
     </div>

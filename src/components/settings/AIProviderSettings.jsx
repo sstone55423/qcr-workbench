@@ -4,13 +4,15 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/components/ui/use-toast';
 import { Loader2, Plug } from 'lucide-react';
-import { AI_PROVIDERS, hasCredentials, invokeAI } from '@/lib/ai';
+import { AI_PROVIDERS, resolveProvider, invokeAI } from '@/lib/ai';
 import { useI18n } from '@/lib/I18nContext';
 import OnDeviceAI from '@/components/settings/OnDeviceAI';
 
 export default function AIProviderSettings({ value, onChange }) {
   const set = (field) => (e) => onChange({ ...value, [field]: e.target.value });
-  const autoPick = AI_PROVIDERS.find(p => hasCredentials(p.id, value));
+  // The provider a call would actually use right now (null when the chosen
+  // provider isn't set up, or auto finds nothing) — same rule as invokeAI.
+  const autoPick = AI_PROVIDERS.find(p => p.id === resolveProvider(value));
   const { toast } = useToast();
   const { t } = useI18n();
   const [testing, setTesting] = useState(false);

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { useI18n } from '@/lib/I18nContext';
-import { FAIR_FACTORS } from '@/lib/qcr/models';
+import { FAIR_FACTORS, PROBABILITY_FACTORS } from '@/lib/qcr/models';
 import { updateScenarioFair, updateScenarioAssumptions, localizeSample, fairNumbersEqual } from '@/lib/qcr/scenarioStore';
 import { findSampleById } from '@/data/sampleLibraries';
 import EstimateEditor from '@/components/workbench/EstimateEditor';
@@ -94,6 +94,7 @@ export default function Assumptions() {
             labelKey={FACTOR_LABELS[factor]}
             helpKey={FACTOR_HELP[factor]}
             estimate={fair[factor]}
+            probability={PROBABILITY_FACTORS.includes(factor)}
             onChange={(next) => setFair((f) => ({ ...f, [factor]: next }))}
           />
         ))}

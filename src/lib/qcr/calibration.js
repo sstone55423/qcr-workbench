@@ -11,12 +11,20 @@ const P95 = 0.8107446226; // Beta(3,3) 95th percentile
 // usable interval. When the computed minimum would be negative it is clamped
 // to 0 (estimates are non-negative); the interval is then slightly wider than
 // 90% on the low side — the filled three points are shown for review anyway.
-export function ciToEstimate(lower, upper) {
+// `upperBound` (1 for probability factors) works the same way on the high
+// side: an interval reaching past it is unusable, and a computed maximum past
+// it is clamped. The mode is the interval's own midpoint (the same point as
+// the midpoint of the unclamped range, computed without its rounding noise),
+// so it never needs clamping.
+export function ciToEstimate(lower, upper, upperBound = Infinity) {
   if (!Number.isFinite(lower) || !Number.isFinite(upper)) return null;
-  if (lower < 0 || upper <= lower) return null;
+  if (lower < 0 || upper <= lower || upper > upperBound) return null;
   const span = (upper - lower) / (P95 - P05);
   const rawMin = lower - P05 * span;
-  const maximum = rawMin + span;
-  const minimum = Math.max(0, rawMin);
-  return { minimum, most_likely: (rawMin + maximum) / 2, maximum };
+  const rawMax = rawMin + span;
+  return {
+    minimum: Math.max(0, rawMin),
+    most_likely: (lower + upper) / 2,
+    maximum: Math.min(upperBound, rawMax),
+  };
 }
