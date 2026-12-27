@@ -17,6 +17,10 @@ export default {
   "workbench.learnMore": "Más información",
   // ai
   "ai.accept": "Aceptar",
+  "ai.cfBusy": "La IA gratuita de Cloudflare está ocupada. Espera un minuto y vuelve a intentarlo.",
+  "ai.cfDailyLimit": "La IA gratuita de Cloudflare ha alcanzado su límite de hoy. Se reanuda a medianoche (UTC). También puedes elegir otro proveedor de IA en Configuración.",
+  "ai.cfTooLong": "Esta solicitud es demasiado larga para la IA gratuita de Cloudflare. Acorta la descripción del escenario o los supuestos, o elige otro proveedor de IA en Configuración.",
+  "ai.cfUnavailable": "La IA gratuita de Cloudflare no está disponible en este momento. Inténtalo más tarde o elige otro proveedor de IA en Configuración.",
   "ai.copied": "Narrativa copiada al portapapeles",
   "ai.copy": "Copiar narrativa",
   "ai.disclosure": "Generado por IA — puede contener imprecisiones. Todas las cifras de riesgo son cálculos deterministas; este texto es un borrador etiquetado para revisar antes de usarlo.",

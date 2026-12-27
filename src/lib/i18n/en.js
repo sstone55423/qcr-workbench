@@ -17,6 +17,10 @@ export default {
   "workbench.learnMore": "Learn more",
   // ai
   "ai.accept": "Accept",
+  "ai.cfBusy": "The free Cloudflare AI is busy. Wait a minute and try again.",
+  "ai.cfDailyLimit": "The free Cloudflare AI has reached its limit for today. It starts again at midnight UTC. You can also choose another AI provider in Settings.",
+  "ai.cfTooLong": "This request is too long for the free Cloudflare AI. Shorten the scenario description or assumptions, or choose another AI provider in Settings.",
+  "ai.cfUnavailable": "The free Cloudflare AI is not available right now. Try again later, or choose another AI provider in Settings.",
   "ai.copied": "Narrative copied to clipboard",
   "ai.copy": "Copy narrative",
   "ai.disclosure": "AI-generated — may be inaccurate. All risk figures are deterministic calculations; this text is a labeled draft to review before use.",

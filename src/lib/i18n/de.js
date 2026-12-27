@@ -17,6 +17,10 @@ export default {
   "workbench.learnMore": "Mehr erfahren",
   // ai
   "ai.accept": "Übernehmen",
+  "ai.cfBusy": "Die kostenlose Cloudflare-KI ist gerade ausgelastet. Warten Sie eine Minute und versuchen Sie es erneut.",
+  "ai.cfDailyLimit": "Die kostenlose Cloudflare-KI hat ihr Tageslimit erreicht. Um Mitternacht (UTC) steht sie wieder zur Verfügung. Sie können in den Einstellungen auch einen anderen KI-Anbieter wählen.",
+  "ai.cfTooLong": "Diese Anfrage ist für die kostenlose Cloudflare-KI zu lang. Kürzen Sie die Szenariobeschreibung oder die Annahmen, oder wählen Sie in den Einstellungen einen anderen KI-Anbieter.",
+  "ai.cfUnavailable": "Die kostenlose Cloudflare-KI ist derzeit nicht verfügbar. Versuchen Sie es später erneut, oder wählen Sie in den Einstellungen einen anderen KI-Anbieter.",
   "ai.copied": "Narrativ in die Zwischenablage kopiert",
   "ai.copy": "Narrativ kopieren",
   "ai.disclosure": "KI-generiert — kann ungenau sein. Alle Risikokennzahlen sind deterministische Berechnungen; dieser Text ist ein gekennzeichneter Entwurf, der vor der Verwendung zu prüfen ist.",

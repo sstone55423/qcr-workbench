@@ -45,6 +45,13 @@ HTTP (stateless Streamable HTTP).
 > Access **service token** (`CF-Access-Client-Id` / `CF-Access-Client-Secret`
 > headers) or the endpoint must sit outside the Access policy.
 
+**Limits.** The server is public and has no sign-in, so each request is
+bounded: a 64 KB body, at most 10 calls in a JSON-RPC batch, at most 50,000
+simulated years in total, and 120 requests a minute per address. A request over
+a limit gets an error that says which one. `simulate_scenario` defaults to
+20,000 iterations; for larger runs (up to 1,000,000) use the app itself or
+WebMCP, where the work happens on your own machine.
+
 ### Option 1 — MCP Inspector (quickest sanity check)
 
 ```bash
@@ -150,5 +157,6 @@ it has to call `compute_ale`.
 |---|---|---|
 | Runs on | Cloudflare Worker (server) | In the browser page |
 | Best for | Claude Desktop, scripts, CI, shared access | An agent operating the live app privately |
-| Data | Goes through the Worker/D1 | Stays in the browser |
+| Data | The figures you send go to the Worker, which computes and stores nothing | Stays in the browser |
+| Largest simulation | 50,000 iterations per request | 1,000,000 iterations |
 | Maturity | Stable | Emerging (Edge/Chrome only) |

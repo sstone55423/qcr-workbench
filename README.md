@@ -68,7 +68,8 @@ not affiliated with or endorsed by the FAIR Institute.
   One exception, opt-in only: the keyless "Cloudflare Workers AI" provider
   sends the prompt through this app's own Worker (`/api/ai`). It is used only
   when explicitly selected as the active provider, never as an automatic
-  fallback.
+  fallback. That route is shared by every visitor and has a daily allowance;
+  its limits are in `SECURITY.md`.
   AI never performs risk math. See `AI-GOVERNANCE.md`.
 - **7 languages** (en, es, de, fr, pt, tr, ru) with enforced key parity.
 - **Offline-capable PWA** with a strict CSP.

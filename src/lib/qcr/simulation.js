@@ -15,6 +15,7 @@ import { samplePert, pertSampler, pertMean } from '@/lib/qcr/estimates';
 import { RNG, percentile } from '@/lib/qcr/random';
 
 export const ITERATION_CHOICES = [1000, 5000, 10000, 20000, 50000, 100000, 1000000];
+export const MIN_ITERATIONS = 100;
 export const DEFAULT_ITERATIONS = 20000;
 export const DEFAULT_SEED = 42;
 
@@ -75,7 +76,7 @@ export const EXACT_EVENTS_PER_YEAR = 100;
 const clamp01 = (x) => Math.min(Math.max(x, 0), 1);
 
 export function simulateAnnualLoss(fair, iterations = DEFAULT_ITERATIONS, seed = DEFAULT_SEED) {
-  if (iterations < 100) throw new Error('iterations must be at least 100');
+  if (iterations < MIN_ITERATIONS) throw new Error(`iterations must be at least ${MIN_ITERATIONS}`);
   const rng = new RNG(seed);
 
   // Step 1 — this year's rates. Validation keeps probabilities within [0, 1];

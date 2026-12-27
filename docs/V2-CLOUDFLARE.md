@@ -41,6 +41,10 @@ Cloudflare Access gates everything; Cf-Access-Authenticated-User-Email = owner.
 - **Phase 1 — foundation (DONE, local).** Worker + Static Assets serving the SPA;
   D1 schema (`migrations/0001_init.sql`); `/api/health` and D1-backed
   `/api/projects` CRUD. Verified locally via `wrangler dev`.
+  **`/api/projects` has since been switched off** (2026-12-27): it was live in
+  production with no login, so anyone could write to the database. The code is
+  parked in `worker/projects.js` and must not be routed until Cloudflare Access
+  (or another login) is in front of it — see that file and `SECURITY.md`.
 - **Phase 2 — data layer + AI.** Full scenario/treatment/audit endpoints; swap the
   frontend IndexedDB adapter for `fetch('/api/…')`; route narratives through AI
   Gateway; add the Vectorize FAIR knowledge base.
@@ -63,6 +67,16 @@ npm run d1:create           # prints the database_id …
 npm run d1:apply:remote
 npm run cf:deploy           # builds + wrangler deploy
 ```
+
+Deploying a change that adds a migration: apply the migration first
+(`npm run d1:apply:remote`), then deploy. The free AI route counts its daily
+requests in D1 (`migrations/0002_ai_usage.sql`) and refuses to run without that
+table.
+
+The public endpoints and their limits are described in `SECURITY.md`. In local
+development the D1 database and the rate limits are simulated, but **the AI
+binding is always the real one**: `/api/ai` calls made against `npm run cf:dev`
+spend the account's Workers AI allowance.
 
 ## Open decisions
 

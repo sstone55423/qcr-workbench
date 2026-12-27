@@ -12,12 +12,44 @@ import { kbForType } from '@/lib/qcr/knowledgeBase';
 import { CONTROL_CATALOG } from '@/data/controlCatalog';
 import { SAMPLE_LIBRARIES } from '@/data/sampleLibraries';
 import {
-  simulateAnnualLoss, exceedanceCurve, DEFAULT_ITERATIONS, DEFAULT_SEED, SIMULATION_MODEL_VERSION,
+  simulateAnnualLoss, exceedanceCurve, ITERATION_CHOICES, MIN_ITERATIONS, DEFAULT_ITERATIONS, DEFAULT_SEED,
+  SIMULATION_MODEL_VERSION,
 } from '@/lib/qcr/simulation';
 import { compareTreatment, optimizeTreatments } from '@/lib/qcr/treatments';
 import { sensitivityRows } from '@/lib/qcr/sensitivity';
 import { ciToEstimate } from '@/lib/qcr/calibration';
-import { validateFairModel, FAIR_FACTORS } from '@/lib/qcr/models';
+import { validateFairModel, validateTreatment, FAIR_FACTORS } from '@/lib/qcr/models';
+
+// ── Work limits ─────────────────────────────────────────────────────────────
+// run(args, limits) takes the host's limits as its second argument. In the
+// page (WebMCP) the work happens on the user's own machine, so the only cap is
+// the app's own largest simulation. The hosted /mcp endpoint is public and has
+// no login, so worker/mcp.js passes the lower REMOTE cap together with a
+// spendIterations() hook that applies it to one HTTP request as a whole.
+export const MAX_ITERATIONS = Math.max(...ITERATION_CHOICES);
+export const REMOTE_MAX_ITERATIONS = 50_000;
+// optimize_controls searches every subset of the treatments: 2^16 is quick,
+// and each further treatment doubles the work.
+export const MAX_TREATMENTS = 16;
+
+const count = (n) => n.toLocaleString('en-US');
+
+function resolveIterations(iterations, { maxIterations = MAX_ITERATIONS, spendIterations } = {}) {
+  const n = iterations ?? DEFAULT_ITERATIONS;
+  if (!Number.isInteger(n) || n < MIN_ITERATIONS || n > maxIterations) {
+    throw new Error(`iterations must be a whole number from ${count(MIN_ITERATIONS)} to ${count(maxIterations)}`);
+  }
+  spendIterations?.(n);
+  return n;
+}
+
+// A seed that is not a whole number would be coerced silently (to 0 for text),
+// and the result would then be reported against a seed that did not produce it.
+function resolveSeed(seed) {
+  const s = seed ?? DEFAULT_SEED;
+  if (!Number.isSafeInteger(s)) throw new Error('seed must be a whole number');
+  return s;
+}
 
 // ── JSON Schema fragments for tool inputs ───────────────────────────────────
 const estimate = (description) => ({
@@ -115,16 +147,20 @@ export const QCR_TOOLS = [
       type: 'object',
       properties: {
         fair: fairSchema,
-        iterations: { type: 'integer', description: `Iterations (default ${DEFAULT_ITERATIONS})` },
+        iterations: {
+          type: 'integer',
+          minimum: MIN_ITERATIONS,
+          description: `Simulated years (default ${DEFAULT_ITERATIONS}). The hosted MCP server runs at most ${REMOTE_MAX_ITERATIONS} per request; inside the app the limit is ${MAX_ITERATIONS}.`,
+        },
         seed: { type: 'integer', description: `RNG seed (default ${DEFAULT_SEED})` },
       },
       required: ['fair'],
     },
     readOnly: true,
-    run: ({ fair, iterations, seed }) => {
+    run: ({ fair, iterations, seed }, limits) => {
       validateFairModel(fair);
-      const s = seed ?? DEFAULT_SEED;
-      const sim = simulateAnnualLoss(fair, iterations || DEFAULT_ITERATIONS, s);
+      const s = resolveSeed(seed);
+      const sim = simulateAnnualLoss(fair, resolveIterations(iterations, limits), s);
       const ex = exceedanceCurve(sim.annualLosses, 20);
       return {
         mean: sim.mean,
@@ -146,18 +182,31 @@ export const QCR_TOOLS = [
     description: 'Cost-benefit of one control against a FAIR model: baseline vs residual ALE, risk reduction, net benefit, and return on control (ROC).',
     inputSchema: { type: 'object', properties: { fair: fairSchema, treatment: treatmentSchema }, required: ['fair', 'treatment'] },
     readOnly: true,
-    run: ({ fair, treatment }) => { validateFairModel(fair); return compareTreatment(fair, treatment); },
+    run: ({ fair, treatment }) => {
+      validateFairModel(fair);
+      validateTreatment(treatment);
+      return compareTreatment(fair, treatment);
+    },
   },
   {
     name: 'optimize_controls',
-    description: 'Pick the control subset maximizing net benefit under an annual budget (exhaustive search; up to 16 treatments). Returns the best set or null if nothing affordable beats doing nothing.',
+    description: `Pick the control subset maximizing net benefit under an annual budget (exhaustive search; up to ${MAX_TREATMENTS} treatments). Returns the best set or null if nothing affordable beats doing nothing.`,
     inputSchema: {
       type: 'object',
       properties: { fair: fairSchema, treatments: { type: 'array', items: treatmentSchema }, budget: { type: 'number' } },
       required: ['fair', 'treatments', 'budget'],
     },
     readOnly: true,
-    run: ({ fair, treatments, budget }) => { validateFairModel(fair); return optimizeTreatments(fair, treatments, budget); },
+    run: ({ fair, treatments, budget }) => {
+      validateFairModel(fair);
+      if (!Array.isArray(treatments)) throw new Error('treatments must be a list');
+      if (treatments.length > MAX_TREATMENTS) throw new Error(`at most ${MAX_TREATMENTS} treatments can be compared at once`);
+      treatments.forEach(validateTreatment);
+      if (typeof budget !== 'number' || !Number.isFinite(budget) || budget < 0) {
+        throw new Error('budget must be a non-negative number');
+      }
+      return optimizeTreatments(fair, treatments, budget);
+    },
   },
   {
     name: 'sensitivity_analysis',
@@ -191,6 +240,10 @@ export const QCR_TOOLS = [
     },
     readOnly: true,
     run: ({ query, corpus, max_results }) => {
+      if (typeof query !== 'string') throw new Error('query must be text');
+      if (corpus && corpus !== 'all' && !KB_CORPUS_NAMES.includes(corpus)) {
+        throw new Error(`corpus must be one of: ${[...KB_CORPUS_NAMES, 'all'].join(', ')}`);
+      }
       const names = corpus && corpus !== 'all' ? [corpus] : KB_CORPUS_NAMES;
       const max = Math.min(Math.max(max_results || 5, 1), 20);
       const matches = names
@@ -203,7 +256,7 @@ export const QCR_TOOLS = [
   },
   {
     name: 'validate_model',
-    description: 'Validate a FAIR model (0 ≤ minimum ≤ most_likely ≤ maximum for every factor). Returns {valid:true} or {valid:false, error}.',
+    description: 'Validate a FAIR model (0 ≤ minimum ≤ most_likely ≤ maximum for every factor, and no probability above 1). Returns {valid:true} or {valid:false, error}.',
     inputSchema: { type: 'object', properties: { fair: fairSchema }, required: ['fair'] },
     readOnly: true,
     run: ({ fair }) => {

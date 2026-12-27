@@ -17,6 +17,10 @@ export default {
   "workbench.learnMore": "Daha fazla bilgi",
   // ai
   "ai.accept": "Kabul et",
+  "ai.cfBusy": "Ücretsiz Cloudflare yapay zekâsı şu anda meşgul. Bir dakika bekleyip yeniden deneyin.",
+  "ai.cfDailyLimit": "Ücretsiz Cloudflare yapay zekâsı bugünkü sınırına ulaştı. Gece yarısı (UTC) yeniden kullanılabilir. Ayarlar'dan başka bir yapay zekâ sağlayıcısı da seçebilirsiniz.",
+  "ai.cfTooLong": "Bu istek ücretsiz Cloudflare yapay zekâsı için çok uzun. Senaryo açıklamasını veya varsayımları kısaltın ya da Ayarlar'dan başka bir yapay zekâ sağlayıcısı seçin.",
+  "ai.cfUnavailable": "Ücretsiz Cloudflare yapay zekâsı şu anda kullanılamıyor. Daha sonra yeniden deneyin veya Ayarlar'dan başka bir yapay zekâ sağlayıcısı seçin.",
   "ai.copied": "Anlatı panoya kopyalandı",
   "ai.copy": "Anlatıyı kopyala",
   "ai.disclosure": "Yapay zekâ tarafından üretildi — hatalı olabilir. Tüm risk rakamları deterministik hesaplamalardır; bu metin, kullanmadan önce gözden geçirilmesi gereken etiketli bir taslaktır.",

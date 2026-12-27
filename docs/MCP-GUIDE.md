@@ -13,7 +13,9 @@ Add this URL as an MCP connector in your assistant:
 https://qcr-workbench-v2.sstone55423.workers.dev/mcp
 ```
 
-It's a public, read-only calculation service — no sign-in required. In Claude,
+It's a public, read-only calculation service — no sign-in required. Because it
+is open to everyone, it limits how much one request can ask for: simulations
+run up to 50,000 iterations here (the app itself goes to 1,000,000). In Claude,
 open **Settings → Connectors → Add custom connector**, paste the URL, and enable
 the tools. (If the pretty domain has been cut over, `https://qcr-workbench.org/mcp`
 works too.)

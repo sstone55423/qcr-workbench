@@ -1,8 +1,10 @@
 # QCR Workbench — contributor notes
 
-Local-first React SPA for FAIR-based quantitative cyber risk analysis.
-No backend, no telemetry, no env vars. v0 (Streamlit prototype) lives at git
-tag `v0`.
+Local-first React SPA for FAIR-based quantitative cyber risk analysis. The app
+has no backend for user data, no telemetry and no env vars: everything a user
+enters stays in their browser. The hosted build is served by a small Cloudflare
+Worker (`worker/`) that adds three public endpoints — see the Worker rule
+below. v0 (Streamlit prototype) lives at git tag `v0`.
 
 ## Commands
 
@@ -11,6 +13,8 @@ npm run dev / build / preview
 npm test           # vitest — math, store, backup, i18n parity
 npm run typecheck  # tsc over JS (checkJs); __tests__ excluded
 npm run lint
+npm run cf:dev     # build + run the Worker locally (AI calls there are REAL)
+npm run cf:deploy  # build + deploy the Worker — production, ask first
 ```
 
 ## Architecture in one breath
@@ -49,6 +53,18 @@ load-bearing: Theme → Vault (the gate) → I18n → Project.
 - **AI never computes numbers** — prompts embed computed figures; anything
   AI-written enters the model only via explicit user acceptance, with
   provenance + audit log. See `AI-GOVERNANCE.md`.
+- **The Worker is public and has no login** (`worker/`: `/api/ai`, `/mcp`).
+  Every limit in it is load-bearing and pinned by `worker/__tests__/`: body
+  size, prompt and answer caps, per-address burst limits, the simulated-years
+  cap per request, and the daily AI allowance counted in D1 (`AI_DAILY_LIMIT`
+  in `wrangler.jsonc`). Never log a prompt, an answer or a caller's address.
+  `worker/projects.js` is parked — do not route it until requests are
+  authenticated. A new migration goes out before the Worker that needs it
+  (`npm run d1:apply:remote`, then `npm run cf:deploy`). See `SECURITY.md`.
+- **The free AI asks for JSON in the prompt; `parseResult` (`src/lib/ai.js`)
+  parses it.** Workers AI's JSON mode was measured and rejected — it returned
+  the suggestion lists empty. The note at the top of `worker/ai.js` has the
+  figures; re-measure before changing the approach.
 - **No secrets outside the vault**: API keys live only in the encrypted
   `AppSettings` record. localStorage holds only non-secrets (theme, store
   registry, auto-lock minutes).

@@ -104,8 +104,69 @@ move key custody to a server the user does not control.
 
 ## No authentication / token layer (by design)
 
-The app has no auth layer, reads no URL tokens, and talks to no first-party
-backend. Access is gated entirely by the local passphrase-derived vault.
+The app has no auth layer and reads no URL tokens. Access to a user's data is
+gated entirely by the local passphrase-derived vault, and that data never
+leaves the browser. The hosted build does run a small Worker with public
+endpoints; none of them stores or reads user data. See the next section.
+
+## The hosted Worker's public endpoints
+
+The hosted deployment (`worker/`, `wrangler.jsonc`) serves the static app from
+a Cloudflare Worker and adds three endpoints. All three are public: there is no
+login because there are no accounts. Each endpoint therefore bounds its own
+work instead of trusting its caller. `worker/__tests__/` pins every limit
+below, and each test fails if its guard is removed.
+
+| Endpoint | What it does | Limits |
+|---|---|---|
+| `/api/health` | Liveness check | none needed |
+| `/api/ai` | The opt-in free AI provider: passes one prompt to Workers AI and returns the text | Same-origin browser requests only; JSON only; 100 KB request; 24,000-character prompt; 2,048-token answer; 20 requests a minute per address; 300 requests a day across all visitors |
+| `/mcp` | The public calculation tools: pure functions over the bundled math, no data | 64 KB request; 10 calls per batch; 50,000 simulated years per request; 120 requests a minute per address |
+
+What the limits do, and what they do not:
+
+- **The same-origin check is not authentication.** It stops other websites
+  from spending the AI service through their visitors' browsers, which browsers
+  enforce. A script outside a browser can send any header it likes, which is
+  why the other limits exist.
+- **The per-address limits are approximate.** Cloudflare counts them separately
+  in each of its locations, so they slow one source down rather than cap it.
+  They are roomy on purpose: a whole class behind one campus address shares a
+  count. An IPv6 address is counted by its /64 network.
+- **The daily allowance is the hard ceiling on cost.** The size caps hold one
+  AI request to roughly a cent, so on a paid Workers plan the worst possible
+  day at 300 requests is about $3. On the Workers Free plan there is no bill at
+  all: Cloudflare stops the model once the account's free daily allowance is
+  used, which this app reaches after very roughly 70–100 requests, before the
+  cap. The number is `AI_DAILY_LIMIT` in `wrangler.jsonc`; `0` switches the
+  route off. If the count cannot be kept, the route refuses rather than run
+  uncounted.
+- **Someone determined can still use up the day's allowance,** which turns the
+  free AI off for everyone until midnight UTC. Without accounts that can be
+  bounded but not prevented. Every other AI provider is unaffected.
+- **A simulation is real CPU work.** Measured locally, the heaviest request
+  `/mcp` accepts took about a second of CPU, and an ordinary one a few
+  hundredths. The Workers Free plan allows 10 ms of CPU a request with some
+  slack: ordinary simulations up to the cap run (checked on the live site),
+  and a request far over is cut off by Cloudflare itself.
+- **The Worker's code stores and logs nothing about a request's content or
+  caller.** The only thing it writes is the daily count: a date and a number,
+  in D1. It logs a refusal by its reason only. Unexpected errors return a
+  generic message; the detail goes to the Worker's logs.
+- **Cloudflare's per-request log is switched off** (`invocation_logs: false`
+  under `observability` in `wrangler.jsonc`). Left on, it keeps each request's
+  path, status and request headers — the caller's IP address among them — for
+  up to 7 days. That does not fit an app that promises no telemetry, so only
+  the Worker's own lines above are kept. The cost is that an abuser cannot be
+  traced to an address after the fact; turning the log on for a while is a
+  one-line change and records from then on. Cloudflare's network still handles
+  every request, addresses included, as any host does; the setting governs
+  what is kept in this account.
+
+`/api/projects`, a D1-backed API from an earlier experiment, is switched off.
+The app never called it, it answered without a login, and anyone could write
+to it. Its code is parked in `worker/projects.js`, which lists what must be
+true before it is routed again.
 
 ## Dependency hygiene
 

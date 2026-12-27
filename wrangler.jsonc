@@ -1,7 +1,9 @@
 {
   // QCR Workbench v2 — Cloudflare-native. A single Worker serves the built
-  // React SPA (Static Assets) and an /api/* backend backed by D1. This replaces
-  // the v1 Pages (static-only) deployment on the main branch.
+  // React SPA (Static Assets) plus three small public endpoints: /api/health,
+  // /api/ai (the free AI provider) and /mcp (the calculation tools). Project
+  // data stays in the browser. This replaces the v1 Pages (static-only)
+  // deployment on the main branch.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "qcr-workbench-v2",
   "main": "worker/index.js",
@@ -31,6 +33,11 @@
     // still serve normally (with SPA fallback + _headers) — just via the Worker.
     "run_worker_first": true
   },
+  // D1 holds one thing in use: the daily count of free-AI requests
+  // (migrations/0002_ai_usage.sql). The project tables from 0001 are unused —
+  // the API that wrote them is switched off (worker/projects.js). A new
+  // migration must be applied before the Worker that needs it is deployed:
+  //   npm run d1:apply:remote   then   npm run cf:deploy
   "d1_databases": [
     {
       "binding": "DB",
@@ -41,5 +48,36 @@
   ],
   // Workers AI — the free, keyless AI provider (env.AI.run). Powers /api/ai.
   "ai": { "binding": "AI" },
-  "observability": { "enabled": true }
+  "vars": {
+    // The most free-AI requests the Worker passes to the model in one UTC day,
+    // counted across ALL visitors. "0" switches the free AI off.
+    //   Workers Paid: this is what bounds the Workers AI bill. The size caps in
+    //   worker/ai.js hold one request to roughly a cent at most, so the worst
+    //   possible day at 300 is about $3.
+    //   Workers Free: there is no bill. Cloudflare stops the model once the
+    //   account's free daily allowance (10,000 neurons) is used — after very
+    //   roughly 70–100 of this app's requests — so that is reached first and
+    //   this number is only a backstop.
+    "AI_DAILY_LIMIT": "300"
+  },
+  // Burst limits for the two public endpoints, one count per caller address
+  // (worker/http.js). These are approximate and are counted separately in each
+  // Cloudflare location, so they slow a single source down; they are not hard
+  // caps. They are deliberately roomy, because a whole class behind one campus
+  // address, or many Claude users behind one connector address, share a count.
+  // namespace_id is any integer unique within the Cloudflare account.
+  "ratelimits": [
+    { "name": "AI_LIMITER", "namespace_id": "7301", "simple": { "limit": 20, "period": 60 } },
+    { "name": "MCP_LIMITER", "namespace_id": "7302", "simple": { "limit": 120, "period": 60 } }
+  ],
+  // Logging. The Worker's own lines are kept: a refusal by its reason, and any
+  // failure (worker/ai.js, worker/index.js) — never a prompt, an answer or a
+  // caller's address. Cloudflare's per-request log is OFF: it recorded every
+  // request's headers, visitor address included, for up to 7 days, which does
+  // not fit an app that promises no telemetry. To trace abuse, set
+  // invocation_logs to true for a while and deploy; it records from then on.
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "invocation_logs": false }
+  }
 }

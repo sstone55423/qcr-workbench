@@ -3,7 +3,7 @@
 
 import { appSettings } from '@/lib/localdb/store';
 import { invokeClaude } from '@/lib/anthropic';
-import { aiLanguageDirective } from '@/lib/i18n';
+import { aiLanguageDirective, translate } from '@/lib/i18n';
 import { nanoSupported, nanoUsable, primeNanoAvailability, invokeNano, invokeWebLLM } from '@/lib/localAI';
 
 export const AI_PROVIDERS = [
@@ -102,10 +102,55 @@ function withSchema(prompt, jsonSchema) {
     : prompt;
 }
 
-function parseResult(text, jsonSchema) {
+// A model asked for JSON in plain text usually gets the structure right but
+// can leave a raw line break or tab inside a string, which JSON forbids —
+// Llama 3.3 on Workers AI did it in 2 of 7 multi-paragraph narratives when
+// measured (2026-12-27). This escapes control characters that sit INSIDE
+// string literals and touches nothing else, so a well-formed answer comes
+// through unchanged.
+export function escapeControlCharsInJsonStrings(json) {
+  let out = '';
+  let inString = false;
+  let escaped = false;
+  for (const ch of json) {
+    if (!inString) {
+      if (ch === '"') inString = true;
+      out += ch;
+    } else if (escaped) {
+      escaped = false;
+      out += ch;
+    } else if (ch === '\\') {
+      escaped = true;
+      out += ch;
+    } else if (ch === '"') {
+      inString = false;
+      out += ch;
+    } else if (ch < ' ') {
+      out += ch === '\n' ? '\\n' : ch === '\r' ? '\\r' : ch === '\t' ? '\\t'
+        : `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`;
+    } else {
+      out += ch;
+    }
+  }
+  return out;
+}
+
+// Pulls the JSON object out of a model's text answer. A well-formed answer is
+// parsed as it stands; the repair above is tried only when that fails, and if
+// the repair does not help, the original error is the one reported.
+export function parseResult(text, jsonSchema) {
   if (!jsonSchema) return text;
   const match = text.match(/\{[\s\S]*\}/);
-  return JSON.parse(match ? match[0] : text);
+  const candidate = match ? match[0] : text;
+  try {
+    return JSON.parse(candidate);
+  } catch (strictError) {
+    try {
+      return JSON.parse(escapeControlCharsInJsonStrings(candidate));
+    } catch {
+      throw strictError;
+    }
+  }
 }
 
 // OpenAI-compatible chat completions (used by OpenAI, Qwen, and Ollama).
@@ -126,9 +171,21 @@ async function chatCompletions({ baseUrl, apiKey, model, prompt }) {
   return data.choices?.[0]?.message?.content || '';
 }
 
+// The Worker's refusals (worker/ai.js) that a user can do something about,
+// explained in their own language. Any other failure shows the Worker's text.
+const CLOUDFLARE_REFUSALS = {
+  busy: 'ai.cfBusy',
+  daily_limit: 'ai.cfDailyLimit',
+  too_long: 'ai.cfTooLong',
+  off: 'ai.cfUnavailable',
+  unavailable: 'ai.cfUnavailable',
+};
+
 // Free, keyless Workers AI via this app's own Worker route (browsers can't call
 // the AI binding directly). Only works when served by the Worker (prod/cf:dev).
-async function invokeCloudflare(prompt) {
+// The route is shared by every visitor and has a daily allowance, so "busy" and
+// "used up for today" are ordinary answers here, not faults.
+async function invokeCloudflare(prompt, language) {
   const resp = await fetch('/api/ai', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -136,6 +193,9 @@ async function invokeCloudflare(prompt) {
   });
   if (!resp.ok) {
     const err = await resp.json().catch(() => ({}));
+    if (Object.prototype.hasOwnProperty.call(CLOUDFLARE_REFUSALS, err.code)) {
+      throw new Error(translate(language, CLOUDFLARE_REFUSALS[err.code]));
+    }
     throw new Error(err.error || `Cloudflare AI error (${resp.status})`);
   }
   const data = await resp.json();
@@ -189,7 +249,7 @@ export async function invokeAI({ prompt, jsonSchema = null, settings = null, ski
   } else if (provider === 'webllm') {
     text = await invokeWebLLM(fullPrompt, s.webllm_model);
   } else if (provider === 'cloudflare') {
-    text = await invokeCloudflare(fullPrompt);
+    text = await invokeCloudflare(fullPrompt, s.language);
   } else if (provider === 'openai') {
     text = await chatCompletions({
       baseUrl: 'https://api.openai.com/v1',

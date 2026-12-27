@@ -47,6 +47,27 @@ Critical gotchas:
 - Default treatment (cost 150k; reductions 15/35/20/10%): residual ALE
   $276,000, net benefit $185,275, ROC 124%.
 
+## The Worker (`worker/`)
+
+`npm test` covers the Worker's limits by calling its fetch handler directly
+(`worker/__tests__/`). To drive it on the real runtime:
+
+```bash
+npx wrangler d1 migrations apply qcr-workbench-db --local   # once, and after a new migration
+npm run cf:dev                                              # build + wrangler dev on :8787
+```
+
+- D1 and the rate limits are simulated locally, but **the AI binding is the
+  real one**: every `/api/ai` call that reaches the model spends the account's
+  Workers AI allowance. Refused requests cost nothing.
+- `/api/ai` answers only same-origin browser requests. From curl, add
+  `-H 'sec-fetch-site: same-origin' -H 'content-type: application/json'`.
+- Worth probing: `/api/projects` → 404; a bare POST to `/api/ai` → 403; a
+  24,001-character prompt → 413; the 21st `/api/ai` request in a minute → 429;
+  `simulate_scenario` with 50,001 iterations → a tool error; the app's own
+  Settings → "Test AI Connection" with the Cloudflare provider selected → works.
+- The daily count: `npx wrangler d1 execute qcr-workbench-db --local --command "SELECT * FROM ai_usage"`.
+
 ## Flows worth driving
 
 1. Vault create → project → "Load sample scenarios" opens the industry-example
