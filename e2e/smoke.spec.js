@@ -10,6 +10,10 @@ import { test, expect } from '@playwright/test';
 // whole flow is ONE test that only ever navigates by clicking (never goto).
 
 const RANSOMWARE_ALE = '$611,274';
+// 20,000 iterations, seed 42, simulation model version 2. The simulated mean
+// must sit within sampling error of the ALE — the two describe one model.
+const SIMULATED_MEAN = '$607,907';
+const NO_LOSS_PROBABILITY = '75.2%';
 
 test('vault → sample library → workbench reference numbers hold', async ({ page }) => {
   const pageErrors = [];
@@ -54,6 +58,9 @@ test('vault → sample library → workbench reference numbers hold', async ({ p
   await page.getByRole('link', { name: /^5\s*Simulation$/ }).click();
   await page.getByRole('button', { name: 'Run simulation' }).click();
   await expect(page.getByText(/seed 42/)).toBeVisible({ timeout: 30_000 });
+  //    ...and the figures themselves, not just the stamp.
+  await expect(page.getByText(SIMULATED_MEAN).first()).toBeVisible();
+  await expect(page.getByText(NO_LOSS_PROBABILITY).first()).toBeVisible();
 
   // The app should surface no uncaught errors across the whole flow.
   expect(pageErrors).toEqual([]);

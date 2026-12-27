@@ -6,8 +6,7 @@ import { expectedLoss } from '@/lib/qcr/fair';
 import { simulateAnnualLoss, exceedanceCurve, DEFAULT_ITERATIONS, DEFAULT_SEED } from '@/lib/qcr/simulation';
 import { percentile, RNG } from '@/lib/qcr/random';
 
-// Default cross-scenario correlation: 0 keeps the historical independent
-// aggregation (and its reference numbers) exactly.
+// Default cross-scenario correlation: 0 is plain independent aggregation.
 export const DEFAULT_CORRELATION = 0;
 
 // Stable per-scenario seed: the base seed mixed with a djb2 hash of the
@@ -92,8 +91,8 @@ export function simulatePortfolio(
 
   let combined;
   if (rho === 0 || scenarios.length < 2) {
-    // Independent aggregation — order-independent and bit-for-bit the historical
-    // result, so the documented reference numbers still hold.
+    // Independent aggregation: each scenario's simulated years are summed in
+    // place, which is order-independent.
     combined = new Float64Array(iterations);
     for (const losses of perScenarioLosses) {
       for (let i = 0; i < iterations; i++) combined[i] += losses[i];

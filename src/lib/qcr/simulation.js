@@ -1,39 +1,112 @@
-// Monte Carlo loss simulation — port of v0 simulation.py. The sampling
-// semantics are preserved exactly: one Poisson event count per simulated year
-// with rate TEF·Vulnerability, and ONE sampled per-event loss (with one
-// Bernoulli secondary draw) shared by all events in that year.
-import { samplePert } from '@/lib/qcr/estimates';
+// Monte Carlo loss simulation. One simulated year is built in three steps:
+//
+//   1. Draw this year's RATES from the analyst's estimates: threat event
+//      frequency, vulnerability and secondary-loss probability. Each of those
+//      ranges expresses uncertainty about a rate, so it is drawn once a year.
+//   2. Draw the number of loss events: Poisson(TEF × vulnerability).
+//   3. Give EVERY event its own primary loss, its own secondary-loss outcome
+//      (a Bernoulli trial at this year's probability) and, when that trial
+//      hits, its own secondary loss. The year's loss is the sum over events.
+//
+// The expected annual loss of this process is exactly the deterministic ALE
+// (expectedLoss in fair.js): both use the same modified-PERT means. The test
+// suite enforces that agreement for every bundled sample scenario.
+import { samplePert, pertSampler, pertMean } from '@/lib/qcr/estimates';
 import { RNG, percentile } from '@/lib/qcr/random';
 
 export const ITERATION_CHOICES = [1000, 5000, 10000, 20000, 50000, 100000, 1000000];
 export const DEFAULT_ITERATIONS = 20000;
 export const DEFAULT_SEED = 42;
 
+// Version of the sampling model. A simulation result is a pure function of
+// (fair, iterations, seed, model version), so the version is stamped into every
+// saved result (scenarioStore.saveSimulation) and a result produced by any
+// other version is out of date — see currentSimulation() below.
+//
+// Bump this whenever a change alters the numbers a given (fair, iterations,
+// seed) produces, and re-pin the reference numbers in the same change:
+// CLAUDE.md, the verify skill, e2e/smoke.spec.js and simulationAgreement.test.js.
+//
+//   1  The v0 port. Two defects: the Beta shape was built from the PERT mean
+//      instead of the most likely value, which overstated every right-skewed
+//      factor (simulated mean 20–70% above the ALE); and one loss draw was
+//      shared by every event in a year, which overstated bad years. Results
+//      saved by version 1 carry no version stamp.
+//   2  True modified-PERT sampling; a separate loss draw for every event.
+export const SIMULATION_MODEL_VERSION = 2;
+
+// The scenario's saved simulation, or null when there is none OR when another
+// model version produced it. Every reader of a saved simulation goes through
+// this: a result from a superseded model must never be shown, reported,
+// snapshotted or handed to the AI narrative as if it were current. The stored
+// record itself is left alone — re-running the simulation replaces it.
+export function currentSimulation(scenario) {
+  const saved = scenario?.simulation;
+  return saved && saved.params?.model_version === SIMULATION_MODEL_VERSION ? saved : null;
+}
+
+// True when a saved simulation exists but is out of date (see above), so the
+// UI can say "run it again" rather than "nothing has been run".
+export function hasOutdatedSimulation(scenario) {
+  return !!scenario?.simulation && !currentSimulation(scenario);
+}
+
+// Events drawn individually per simulated year. Typical FAIR scenarios have a
+// handful of loss events a year and never reach this; it exists so a
+// high-frequency scenario (thousands of events a year) cannot freeze the page,
+// since the work is otherwise proportional to iterations × events.
+//
+// In a year with more events than this, the first EXACT_EVENTS_PER_YEAR are
+// drawn individually and their deviation from the expected per-event loss is
+// scaled up to the full count:
+//
+//   loss = n·m + sqrt(n / k)·(sum of k draws − k·m),   m = E[loss per event]
+//
+// which keeps the year's expected loss (n·m) and variance (n·Var) exactly and
+// stays inside the feasible range [n·min, n·max]. Only the shape is
+// approximate — that of a k-event sum instead of an n-event sum. Measured
+// against drawing every event (hundreds of events a year, 200,000 years):
+// within about 0.1% from the median to the 99th percentile for ordinary loss
+// ranges. The one weak spot is a secondary loss that is both rare (about 1%
+// of events) and far larger than the primary loss, where the 99th percentile
+// read up to 6% HIGH — on the cautious side.
+export const EXACT_EVENTS_PER_YEAR = 100;
+
+const clamp01 = (x) => Math.min(Math.max(x, 0), 1);
+
 export function simulateAnnualLoss(fair, iterations = DEFAULT_ITERATIONS, seed = DEFAULT_SEED) {
   if (iterations < 100) throw new Error('iterations must be at least 100');
   const rng = new RNG(seed);
+
+  // Step 1 — this year's rates. Validation keeps probabilities within [0, 1];
+  // the clamp only matters for models saved before that rule existed.
   const tef = samplePert(fair.threat_event_frequency, iterations, rng);
   const vulnerability = samplePert(fair.vulnerability, iterations, rng);
-  for (let i = 0; i < iterations; i++) {
-    vulnerability[i] = Math.min(Math.max(vulnerability[i], 0), 1);
-  }
-  const eventCounts = new Float64Array(iterations);
-  for (let i = 0; i < iterations; i++) {
-    eventCounts[i] = rng.poisson(tef[i] * vulnerability[i]);
-  }
-  const primary = samplePert(fair.primary_loss, iterations, rng);
   const secondaryProbability = samplePert(fair.secondary_loss_probability, iterations, rng);
-  for (let i = 0; i < iterations; i++) {
-    secondaryProbability[i] = Math.min(Math.max(secondaryProbability[i], 0), 1);
-  }
-  const secondary = samplePert(fair.secondary_loss, iterations, rng);
+
+  const drawPrimary = pertSampler(fair.primary_loss);
+  const drawSecondary = pertSampler(fair.secondary_loss);
+  const meanPrimary = pertMean(fair.primary_loss);
+  const meanSecondary = pertMean(fair.secondary_loss);
 
   const annualLosses = new Float64Array(iterations);
   let zeroCount = 0;
   let sum = 0;
   for (let i = 0; i < iterations; i++) {
-    const perEventLoss = primary[i] + rng.bernoulli(secondaryProbability[i]) * secondary[i];
-    const loss = eventCounts[i] * perEventLoss;
+    const pSecondary = clamp01(secondaryProbability[i]);
+    // Step 2 — how many loss events this year.
+    const events = rng.poisson(tef[i] * clamp01(vulnerability[i]));
+    // Step 3 — a separate loss for each event.
+    const drawn = Math.min(events, EXACT_EVENTS_PER_YEAR);
+    let loss = 0;
+    for (let e = 0; e < drawn; e++) {
+      loss += drawPrimary(rng);
+      if (rng.uniform() < pSecondary) loss += drawSecondary(rng);
+    }
+    if (events > drawn) {
+      const perEvent = meanPrimary + pSecondary * meanSecondary;
+      loss = Math.max(0, events * perEvent + Math.sqrt(events / drawn) * (loss - drawn * perEvent));
+    }
     annualLosses[i] = loss;
     sum += loss;
     if (loss === 0) zeroCount += 1;

@@ -12,7 +12,7 @@ import { kbForType } from '@/lib/qcr/knowledgeBase';
 import { CONTROL_CATALOG } from '@/data/controlCatalog';
 import { SAMPLE_LIBRARIES } from '@/data/sampleLibraries';
 import {
-  simulateAnnualLoss, exceedanceCurve, DEFAULT_ITERATIONS, DEFAULT_SEED,
+  simulateAnnualLoss, exceedanceCurve, DEFAULT_ITERATIONS, DEFAULT_SEED, SIMULATION_MODEL_VERSION,
 } from '@/lib/qcr/simulation';
 import { compareTreatment, optimizeTreatments } from '@/lib/qcr/treatments';
 import { sensitivityRows } from '@/lib/qcr/sensitivity';
@@ -110,7 +110,7 @@ export const QCR_TOOLS = [
   },
   {
     name: 'simulate_scenario',
-    description: 'Monte Carlo simulation of annual loss for a FAIR model. Returns summary statistics (mean, median, P90/P95/P99, probability of a zero-loss year, max) and a 20-point loss-exceedance curve. Deterministic for a given seed.',
+    description: 'Monte Carlo simulation of annual loss for a FAIR model: each simulated year draws a Poisson number of loss events and a separate loss for every event. Returns summary statistics (mean, median, P90/P95/P99, probability of a zero-loss year, max) and a 20-point loss-exceedance curve. The mean converges on the deterministic ALE from compute_ale. Deterministic for a given seed and model_version.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -136,6 +136,7 @@ export const QCR_TOOLS = [
         max_loss: sim.max_loss,
         iterations: sim.iterations,
         seed: s,
+        model_version: SIMULATION_MODEL_VERSION,
         exceedance: ex.thresholds.map((loss, i) => ({ loss, probability: ex.probabilities[i] })),
       };
     },

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { QCR_TOOLS, toolByName } from '@/lib/mcp/tools';
 import { expectedLoss } from '@/lib/qcr/fair';
+import { SIMULATION_MODEL_VERSION } from '@/lib/qcr/simulation';
 
 const est = (minimum, most_likely, maximum) => ({ minimum, most_likely, maximum });
 const fair = {
@@ -38,6 +39,8 @@ describe('QCR MCP tool registry', () => {
     expect(a.mean).toBe(b.mean);
     expect(a).not.toHaveProperty('annualLosses');
     expect(a.exceedance).toHaveLength(20);
+    // Callers can tell which simulation model produced the figures.
+    expect(a.model_version).toBe(SIMULATION_MODEL_VERSION);
   });
 
   it('evaluate_treatment returns residual ALE and ROC', () => {

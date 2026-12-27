@@ -34,10 +34,18 @@ load-bearing: Theme → Vault (the gate) → I18n → Project.
   bins + exceedance points. The array is recomputable (seeded RNG).
 - **Treatment results are never stored** — recomputed from the current FAIR
   model at render.
-- **The Monte Carlo semantics are v0-compatible on purpose** (one per-event
-  loss draw shared across a simulated year; sampler alpha/beta built from the
-  PERT mean). Don't "fix" them without a deliberate decision; tests document
-  the quirks.
+- **The simulation model is versioned** (`SIMULATION_MODEL_VERSION` in
+  `src/lib/qcr/simulation.js`). Version 2 (decided 2026-12-27) replaced the v0
+  port: it samples a true modified PERT (Beta shape from the most likely
+  value) and draws a separate loss for every event. The simulated mean must
+  agree with the deterministic ALE — `simulationAgreement.test.js` enforces
+  it for every bundled sample. Any change that alters the numbers a given
+  (fair, iterations, seed) produces needs a version bump, which marks every
+  saved simulation out of date, plus re-pinned reference numbers (below, the
+  verify skill, `e2e/smoke.spec.js`, `simulationAgreement.test.js`).
+- **Read a saved simulation only through `currentSimulation(scenario)`**, never
+  `scenario.simulation` directly: a result saved by another model version
+  must not be shown, reported, snapshotted or quoted by the AI narrative.
 - **AI never computes numbers** — prompts embed computed figures; anything
   AI-written enters the model only via explicit user acceptance, with
   provenance + audit log. See `AI-GOVERNANCE.md`.
@@ -52,5 +60,7 @@ load-bearing: Theme → Vault (the gate) → I18n → Project.
 Playwright e2e recipe: create store/vault → new project → "Load sample
 scenarios" → walk the 7 steps via the stepper links (not page.goto — reload
 locks the vault). Reference numbers for the `ransomware` sample: deterministic
-ALE **$611,274**; simulated mean (20k iters, seed 42) ≈ $802k; default
-treatment → residual $276,000, net benefit $185,275, ROC 124%.
+ALE **$611,274**; simulated mean (20k iters, seed 42) **$607,907**, which is
+the ALE to within sampling error — if the two ever sit more than a couple of
+percent apart, the sampler is wrong; default treatment → residual $276,000,
+net benefit $185,275, ROC 124%.

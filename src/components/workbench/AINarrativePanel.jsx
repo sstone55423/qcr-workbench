@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { useI18n } from '@/lib/I18nContext';
 import { resolveAIDescription } from '@/lib/ai';
-import { draftExecutiveNarrative, inputsHash } from '@/lib/qcr/aiFeatures';
+import { draftExecutiveNarrative, narrativeIsStale } from '@/lib/qcr/aiFeatures';
 import { saveAiNarrative } from '@/lib/qcr/scenarioStore';
 import AIDisclosure from '@/components/AIDisclosure';
 import { Button } from '@/components/ui/button';
@@ -26,7 +26,7 @@ export default function AINarrativePanel({ scenario, expected, simulation, compa
   }, []);
 
   const narrative = scenario.ai_narrative;
-  const isStale = narrative && narrative.inputs_hash !== inputsHash(scenario, scenario.simulation?.params);
+  const isStale = narrativeIsStale(scenario);
 
   const provenanceLine = narrative && t('ai.provenance', {
     label: narrative.provenance?.label || 'AI',

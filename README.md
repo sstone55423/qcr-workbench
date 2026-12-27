@@ -89,8 +89,10 @@ npm run lint
 npm run build      # static dist/ with CSP meta + PWA service worker
 ```
 
-The risk math lives in `src/lib/qcr/` as pure functions (ported from the v0
-`qcr_core` Python package; the Monte Carlo semantics are preserved exactly).
+The risk math lives in `src/lib/qcr/` as pure functions (first ported from the
+v0 `qcr_core` Python package). The Monte Carlo model is versioned: version 2
+samples a true modified PERT and draws a separate loss per event, and its mean
+agrees with the deterministic ALE.
 Pages stay thin; the encrypted entity store is `src/lib/localdb/`.
 
 ## Deploy

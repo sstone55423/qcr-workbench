@@ -27,6 +27,7 @@ import {
 } from '@/lib/qcr/scenarioStore';
 import { createBackup, restoreBackup } from '@/lib/backup';
 import { takeSnapshot, deleteSnapshot, listSnapshots } from '@/lib/qcr/snapshotStore';
+import { currentSimulation, hasOutdatedSimulation, SIMULATION_MODEL_VERSION } from '@/lib/qcr/simulation';
 
 const fair = (v = 1) => ({
   threat_event_frequency: { minimum: v, most_likely: v, maximum: v, unit: 'events/year' },
@@ -94,6 +95,37 @@ describe('invalidation rules', () => {
     expect(scenario.simulation).not.toBeNull();
     expect(scenario.ai_narrative).toBeNull();
     expect(scenario.assumptions).toEqual(['New assumption']);
+  });
+});
+
+describe('simulation model version on saved results', () => {
+  const summary = { mean: 1, percentile_95: 4321 };
+  const bins = { binWidth: 1, counts: [] };
+  const curve = { thresholds: [], probabilities: [] };
+
+  it('stamps every saved simulation with the model version that produced it', async () => {
+    let scenario = await createScenario(project.id, { name: 'S', fair: fair() });
+    scenario = await saveSimulation(scenario, { iterations: 1000, seed: 42 }, summary, bins, curve);
+    expect(scenario.simulation.params).toEqual({ iterations: 1000, seed: 42, model_version: SIMULATION_MODEL_VERSION });
+    expect(currentSimulation(scenario)).toEqual(scenario.simulation);
+    expect(hasOutdatedSimulation(scenario)).toBe(false);
+  });
+
+  it('treats a simulation saved by an earlier model as out of date until it is re-run', async () => {
+    let scenario = await createScenario(project.id, { name: 'S', fair: fair() });
+    // What model version 1 wrote: no version stamp.
+    scenario = await db.entities.Scenario.update(scenario.id, {
+      simulation: { params: { iterations: 1000, seed: 42 }, summary, histogram: bins, exceedance: curve, computed_at: '2026-10-18T00:00:00.000Z' },
+    });
+    expect(currentSimulation(scenario)).toBeNull();
+    expect(hasOutdatedSimulation(scenario)).toBe(true);
+    // A snapshot must not record the superseded model's tail figure...
+    expect((await takeSnapshot(project, [scenario])).entries[0].p95).toBeNull();
+
+    // ...and re-running replaces the old record with a current one.
+    scenario = await saveSimulation(scenario, { iterations: 1000, seed: 42 }, summary, bins, curve);
+    expect(hasOutdatedSimulation(scenario)).toBe(false);
+    expect((await takeSnapshot(project, [scenario])).entries[0].p95).toBe(4321);
   });
 });
 

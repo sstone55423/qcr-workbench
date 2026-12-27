@@ -40,9 +40,10 @@ Critical gotchas:
 ## Reference numbers (ransomware sample, must hold)
 
 - Deterministic ALE **$611,274**; LEF 0.29; loss magnitude $2,083,889.
-- Simulation (20,000 iterations, seed 42): mean ≈ $802,436 (within ~1% of the
-  analytic expectation ≈ $803,034), no-loss probability ≈ 72.8% (≈ exp(−LEF)),
-  median $0.
+- Simulation (20,000 iterations, seed 42, model version 2): mean $607,907 —
+  the ALE to within sampling error, and the two must agree; no-loss
+  probability 75.2% (a little above exp(−LEF) = 74.6%, as it should be when
+  the event rate is itself uncertain); median $0; 95th percentile $3,357,320.
 - Default treatment (cost 150k; reductions 15/35/20/10%): residual ALE
   $276,000, net benefit $185,275, ROC 124%.
 
@@ -56,6 +57,10 @@ Critical gotchas:
    report (`page.waitForEvent('download')`) and grep it for the ALE table.
 3. Invalidation probe: edit an estimate on Assumptions → Apply → Simulation
    page must show the empty-state guidance again.
+   Out-of-date probe (`e2e/outdated-simulation.spec.js`): restore
+   `e2e/fixtures/legacy-simulation-backup.json` in Settings — a simulation
+   saved by model version 1. Its figures must not appear on the Simulation
+   step or in the report until the simulation is re-run.
 4. Lock → wrong passphrase rejected → correct passphrase → data persisted.
 5. Language cycle button (sidebar) → nav shows "Escenarios" (es), then
    "Szenarien"/"Projekte" (de).

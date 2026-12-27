@@ -169,9 +169,14 @@ until the passphrase unlocks the key.
   RNG, so storing it would waste space and risk drift.
 - **Treatment results are never stored** — they are recomputed from the current
   FAIR model at render, so they can never disagree with the estimates.
-- The Monte Carlo semantics are **v0-compatible on purpose** (ported exactly
-  from the original Python `qcr_core`); tests pin the quirks so they are not
-  "fixed" by accident.
+- The **simulation model is versioned** (`SIMULATION_MODEL_VERSION`). Version 2
+  samples a true modified PERT and draws a separate loss for every event, so
+  the simulated mean agrees with the deterministic ALE — a test enforces that
+  for every bundled sample. (Version 1, the port of the original Python
+  `qcr_core`, built the Beta shape from the PERT mean and shared one loss draw
+  across a year's events; it ran well above the ALE on skewed estimates.)
+  Every saved result carries the version that produced it, and a result from
+  any other version is treated as out of date rather than shown.
 
 ### 4.2 AI is constrained by design
 
@@ -277,7 +282,7 @@ one click.
   where the number comes from.
 - **Reproducible exercises.** Seeded simulations mean an instructor's reference
   numbers (e.g. the documented `ransomware` sample: ALE **$611,274**, simulated
-  mean ≈ $802k, treatment residual $276,000, net benefit $185,275, ROC 124%)
+  mean $607,907, treatment residual $276,000, net benefit $185,275, ROC 124%)
   reproduce exactly on every student's machine.
 - **A worked example of privacy-by-architecture.** The codebase is a compact,
   readable case study in local-first design: passphrase-derived encryption, a

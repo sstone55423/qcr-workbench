@@ -63,8 +63,9 @@ Then ask:
 
 > *"Use compute_ale on this FAIR model, then simulate it at 20,000 iterations with seed 42."*
 
-You should get an **ALE of about $89,788** and a simulated mean near $90,000. If
-the assistant reproduces that exact ALE, it really called the tool rather than
+You should get an **ALE of about $89,788** and a simulated mean of about
+$87,000 — the same figure to within sampling error at 20,000 iterations. If the
+assistant reproduces that exact ALE, it really called the tool rather than
 guessing.
 
 Chain the tools for a full assessment in one request:

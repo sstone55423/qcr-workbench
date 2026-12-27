@@ -3,7 +3,7 @@ import { Link, useOutletContext } from 'react-router-dom';
 import { useI18n } from '@/lib/I18nContext';
 import { useProject } from '@/lib/ProjectContext';
 import {
-  simulateAnnualLoss, exceedanceCurve, histogramBins,
+  simulateAnnualLoss, exceedanceCurve, histogramBins, currentSimulation, hasOutdatedSimulation,
   ITERATION_CHOICES, DEFAULT_ITERATIONS, DEFAULT_SEED,
 } from '@/lib/qcr/simulation';
 import { saveSimulation } from '@/lib/qcr/scenarioStore';
@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/components/ui/use-toast';
-import { ArrowRight, Play, Loader2, Info } from 'lucide-react';
+import { ArrowRight, Play, Loader2, Info, AlertTriangle } from 'lucide-react';
 
 // Step 5 — Monte Carlo simulation (port of v0 page 05). The summary,
 // histogram bins, and exceedance points persist on the scenario; the raw loss
@@ -28,9 +28,14 @@ export default function Simulation() {
   const { toast } = useToast();
   const { currentProject } = useProject();
   const tolerance = currentProject?.tolerance || null;
-  const persisted = scenario.simulation;
-  const [iterations, setIterations] = useState(persisted?.params?.iterations || DEFAULT_ITERATIONS);
-  const [seed, setSeed] = useState(persisted?.params?.seed ?? DEFAULT_SEED);
+  // Only a result from the current simulation model is shown. One saved by an
+  // earlier model is out of date: its figures stay hidden and the page asks
+  // for a re-run, with the earlier run's settings pre-selected.
+  const persisted = currentSimulation(scenario);
+  const outdated = hasOutdatedSimulation(scenario);
+  const lastParams = scenario.simulation?.params;
+  const [iterations, setIterations] = useState(lastParams?.iterations || DEFAULT_ITERATIONS);
+  const [seed, setSeed] = useState(lastParams?.seed ?? DEFAULT_SEED);
   const [running, setRunning] = useState(false);
 
   const handleRun = async () => {
@@ -85,7 +90,12 @@ export default function Simulation() {
         </Button>
       </div>
 
-      {!persisted ? (
+      {outdated ? (
+        <div className="border border-destructive/40 bg-destructive/5 rounded-xl p-4 flex gap-3 text-sm" role="status">
+          <AlertTriangle className="w-4 h-4 text-destructive shrink-0 mt-0.5" />
+          <p>{t('simulation.outdated')}</p>
+        </div>
+      ) : !persisted ? (
         <div className="border border-border bg-muted/40 rounded-xl p-4 flex gap-3 text-sm">
           <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
           <p className="text-muted-foreground">{t('simulation.emptyGuidance')}</p>
