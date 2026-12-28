@@ -6,15 +6,21 @@ QCR Workbench, **risk verilerinizin siz bir işlem yapmadan cihazınızdan
 ayrılamayacağı** şekilde tasarlanmıştır. Bu belge, verilerin nerede
 bulunduğunun ve izleyebileceği her yolun eksiksiz envanteridir.
 
+Belge, uygulamayı qcr-workbench.org adresinde barındırıldığı hâliyle anlatır.
+Başka bir yerde barındırılan bir kopya tarayıcınızda aynı şekilde çalışır;
+ancak o kopyanın sunucusunun neleri kaydettiği, onu barındırana bağlıdır.
+
 ## Veriler nerede bulunur
 
 | Veri | Konum | Koruma |
 |---|---|---|
-| Projeler, senaryolar, tahminler, önlemler, denetim izi | Tarayıcı IndexedDB | AES-GCM-256, anahtar parolanızdan türetilir (PBKDF2-SHA-256, 250.000 yineleme, rastgele salt) |
-| Yapay zekâ API anahtarları dâhil uygulama ayarları | Aynı şifreli depo (`AppSettings` kaydı) | Aynı şifreleme; asla localStorage'da veya düz metin olarak değil |
-| Depo kayıt defteri (çalışma alanı adları, isteğe bağlı ipuçları) | localStorage | Tasarım gereği gizli değildir; **hiçbir** parola ve **hiçbir** risk verisi içermez |
-| Tema, dilden bağımsız arayüz tercihleri, otomatik kilit dakikaları | localStorage | Gizli değildir; kasa açılmadan önce gereklidir |
+| Projeler, senaryolar, tahminler, önlemler, anlık görüntüler, denetim izi | Tarayıcı IndexedDB | AES-GCM-256, anahtar parolanızdan türetilir (PBKDF2-SHA-256, 600.000 yineleme, rastgele salt). Önceki sürümlerle oluşturulan depolar 250.000 yineleme kullanır ve açılmaya devam eder. |
+| Yapay zekâ API anahtarları ve diliniz dâhil uygulama ayarları | Aynı şifreli depo (`AppSettings` kaydı) | Aynı şifreleme; asla localStorage'da veya düz metin olarak değil |
+| Depo kayıt defteri (çalışma alanı adları, isteğe bağlı parola ipuçları, en son açılan depo) | localStorage | Şifreli değildir. **Hiçbir** parola ve **hiçbir** risk verisi içermez. Bu tarayıcı profilini kullanabilen herkes bir ipucunu okuyabilir; bu yüzden ipucuna asla parolanın kendisini yazmayın. |
+| Tema, otomatik kilit dakikaları, eğitim ilerlemesi, "karşılama gösterildi" işareti, son yedeğin zamanı, tarayıcı içi asistan araçlarının anahtarı | localStorage | Gizli değildir |
 | İsteğe bağlı kilit ekranı e-postası | localStorage | **Yalnızca** "kilit ekranında göster" seçeneğini etkinleştirirseniz yazılır; devre dışı bırakıldığında silinir |
+| Seçilen yedek klasörü | Ayrı, küçük bir IndexedDB veritabanı | Şifreli değildir. Bir sonraki yedeğin aynı yere gitmesi için seçtiğiniz klasöre bir başvurudur. |
+| Uygulamanın kendi dosyaları ve cihaz üstü yapay zekâ model dosyaları | Tarayıcı önbelleği | Gizli değildir. Risk verisi içermez. Uygulamanın çevrimdışı çalışmasını sağlar. |
 
 Türetilen şifreleme anahtarı, yalnızca kasa açıkken ve yalnızca bellekte
 bulunur. Kasanın kilitlenmesi (elle veya otomatik kilitle) anahtarı yok eder.
@@ -23,39 +29,126 @@ yoktur, yardımcı olabilecek bir satıcı yoktur. Yedek dışa aktarın.
 
 ## Tüm ağ yolları, eksiksiz olarak
 
-Uygulama kendi başına **sıfır** istek yapar. Aşağıdakilerin tümü kullanıcı
-tarafından başlatılır:
+İki tür istek siz tıklamadan gerçekleşir ve hiçbiri çalışmanızla ilgili bir şey
+taşımaz: uygulamanın kendi dosyalarının alınması ve (bazı tarayıcılarda) bir ağ
+hatası raporu. Aşağıdaki diğer her şey yalnızca siz başlattığınızda
+gerçekleşir.
 
-1. **Bulut yapay zekâ çağrıları** (isteğe bağlı): bir yapay zekâ eylemine
-   tıkladığınızda, istem — senaryo adları, açıklamalar, varsayımlar ve zaten
-   hesaplanmış rakamlar — kendi anahtarınızla kimliği doğrulanarak
-   **doğrudan tarayıcınızdan yapılandırdığınız sağlayıcıya** gider
-   (Anthropic, OpenAI, Google veya Alibaba). Vekil sunucu yoktur. Bunu bile
-   kendi makinenizde tutmak için cihaz üstü yapay zekâyı (WebLLM veya Chrome
-   yerleşik) ya da yerel Ollama'yı kullanın.
-2. **Cihaz üstü model indirme** (isteğe bağlı, bir kez): WebLLM'in
-   etkinleştirilmesi, nicemlenmiş model ağırlıklarını herkese açık CDN'inden
-   indirir; tarayıcı bunları önbelleğe alır.
-3. **Google Fonts**: iki arayüz yazı tipi Google'ın CDN'inden yüklenir.
-4. **Başka hiçbir şey.** Telemetri yok, analitik yok, hata raporlama yok,
-   güncelleme sinyali yok, birinci taraf API yok.
+### Uygulamayı açarken
+
+- **Uygulamanın dosyaları.** Tarayıcınız uygulamayı siteden indirir, çevrimdışı
+  çalışabilmesi için bir kopyasını saklar ve uygulamayı açtığınızda sitede daha
+  yeni bir sürüm olup olmadığına bakar. Her web sitesinde olduğu gibi, sunucu
+  yanıt verirken ağ adresinizi ve tarayıcı türünüzü görür.
+- **Barındırılan sitenin kaydettikleri.** qcr-workbench.org Cloudflare üzerinde
+  çalışır. Site çerez bırakmaz, analitik veya üçüncü taraf betiği yüklemez ve
+  istek başına günlüğü kapalıdır; dolayısıyla ziyaretinize dair bir kayıt
+  tutmaz. Cloudflare'in ağı yine de her isteği işler; her barındırıcı bunu
+  yapmak zorundadır.
+- **Ağ hatası raporları.** Tarayıcınız siteye ulaşamazsa Cloudflare'e otomatik
+  bir rapor gönderebilir: sayfanın adresi ve hatanın türü. Bu, uygulamanın
+  yaptığı bir şey değil, bir Cloudflare özelliğidir (Network Error Logging).
+  Cloudflare, adresinizi saklamadığını ve raporları paylaşmadığını belirtir.
+
+### Yapay zekâ çağrıları (isteğe bağlı)
+
+Yapay zekâ, siz kurana kadar kapalıdır. Bir yapay zekâ eylemine tıkladığınızda
+uygulama, seçtiğiniz tek sağlayıcıya tek bir istem gönderir. Kendi başına asla
+başka bir sağlayıcıya geçmez.
+
+İstem, senaryo metnini ve zaten hesaplanmış rakamları içerir: senaryonun adı,
+açıklaması, varlığı, tehdidi, etkisi ve risk sahibi; varsayımları; hesaplanmış
+sonuçlar (beklenen kayıp, simülasyon istatistikleri, önlem ekonomisi); ve
+önlemlerinin adları. Parolanızı, API anahtarlarınızı, denetim izinizi veya
+başka senaryolardan herhangi bir şeyi asla içermez.
+
+| Seçtiğiniz sağlayıcı | İstem nereye gider |
+|---|---|
+| Cihaz üstü: yerleşik WebLLM modeli veya Chrome yerleşik yapay zekâ | Hiçbir yere. Model tarayıcınızda çalışır. |
+| Yerel Ollama | Girdiğiniz adrese; normalde kendi bilgisayarınız |
+| Kendi anahtarınız: Anthropic, OpenAI, Google Gemini, Alibaba Qwen, Cerebras | Anahtarınızla kimliği doğrulanarak **doğrudan tarayıcınızdan o sağlayıcıya**. Bu sitenin sunucusu devreye girmez. |
+| Cloudflare Workers AI (ücretsiz, anahtarsız; yalnızca barındırılan sitede) | Bu sitenin sunucusuna; sunucu onu Cloudflare'in yapay zekâ hizmetine iletir ve yanıtı geri verir |
+
+**Ücretsiz Cloudflare seçeneği, bu sitenin sunucusundan geçen tek yapay zekâ
+yoludur.** Yalnızca onu etkin sağlayıcı olarak seçtiğinizde kullanılır; asla
+otomatik olarak kullanılmaz. Her istekte sunucu:
+
+- istemi modele iletir (Meta'nın Llama 3.3 70B modeli, Cloudflare tarafından
+  çalıştırılır) ve yanıtı geri verir;
+- istemin veya yanıtın kopyasını tutmaz ve ikisini de bir günlüğe yazmaz;
+- günlük istek sayacına bir ekler; bu sayaç bir tarih ve bir sayıdan ibarettir,
+  kimin sorduğuna veya ne sorulduğuna dair hiçbir şey içermez;
+- ağ adresinizi, art arda gelen istekleri sınırlamak için yaklaşık bir dakika
+  süren bir sayımda kullanır. Adres saklanmaz.
+
+Cloudflare, bu içeriği yapay zekâ modellerini eğitmek için kullanmadığını ve
+istek karşılandıktan sonra istemleri veya yanıtları saklamadığını belirtir
+(Workers AI gizlilik sayfasına bakın,
+developers.cloudflare.com/workers-ai/platform/privacy). Bu seçenek için
+Cloudflare ile kendinize ait bir sözleşmeniz yoktur; bu nedenle **onu gizli,
+düzenlemeye tabi veya kişisel bilgiler için kullanmayın**. Bunun için cihaz
+üstü bir seçeneği veya kendi sağlayıcınızı kullanın.
+
+### Cihaz üstü model indirmeleri (isteğe bağlı)
+
+- **Yerleşik WebLLM modeli**: dosyaları Hugging Face ve GitHub'dan bir kez
+  indirilir ve tarayıcı bunları önbelleğe alır.
+- **Chrome yerleşik yapay zekâ**: Chrome kendi modelini Google'dan indirir.
+
+Bunlar cihazınıza yapılan indirmelerdir. Senaryolarınızla ilgili hiçbir şey
+gönderilmez.
+
+### Bağladığınız yapay zekâ asistanları (isteğe bağlı)
+
+Siz kurmadıkça ikisi de kullanılmaz; Yardım altındaki MCP kılavuzu nasıl
+kurulacağını anlatır.
+
+- **Uzak araçlar** (`/mcp`, yalnızca barındırılan sitede): bağladığınız bir
+  asistan, ona verdiğiniz sayıları bu sitenin sunucusuna gönderir; sunucu
+  hesaplar ve yanıtlar. Sunucu kasanızı okuyamaz, hiçbir şey saklamaz ve
+  bunların hiçbirini günlüğe yazmaz. Çağıranın adresine aynı kısa süreli
+  sınırlamayı uygular. Asistanın neyi sakladığı asistana bağlıdır.
+- **Tarayıcı içi araçlar** (WebMCP, deneysel): kendi tarayıcınızın yapay zekâ
+  ajanı aynı hesaplamaları sayfada çalıştırabilir, açık projedeki senaryoları
+  listeleyebilir (ad, risk sahibi ve beklenen kayıp) ve adımlar arasında
+  geçebilir. Uygulama bunu hiçbir yere göndermez, ancak ajan okuduklarını kendi
+  yapay zekâ hizmetine iletebilir.
+
+### Tıkladığınız bağlantılar
+
+Yardım'da ve kilit ekranında sıradan bağlantılar vardır: FAIR Institute,
+GitHub, Ko-fi, ORCID ve bir destek e-posta adresi. "Sorun bildir", kendi
+e-posta programınızda açıklamanızı, uygulama sürümünü, dilinizi ve tarayıcı
+türünüzü içeren bir taslak açar. Onu siz gönderirsiniz.
+
+### Başka hiçbir şey
+
+Uygulamanın kendine ait telemetrisi, analitiği, reklamı veya hata raporlaması
+yoktur. Arayüz yazı tipleri (Inter, Source Serif 4) **uygulama paketinin içinde
+gelir**; dolayısıyla sayfa Google Fonts'a veya başka bir üçüncü tarafa istek
+yapmaz.
 
 ## Yedekler ve dışa aktarmalar
 
+Yedekler ve dışa aktarmalar, kendi cihazınızda seçtiğiniz yere yazılan
+dosyalardır. Uygulama bunları hiçbir yere yüklemez.
+
 - **Şifreli yedek** (önerilir): seçtiğiniz bir parolayla şifrelenmiş bir JSON
-  dosyası (aynı PBKDF2 + AES-GCM şeması). Her yerde saklanması güvenlidir.
+  dosyası (aynı PBKDF2 + AES-GCM şeması). Kayıtlı API anahtarları dâhil her
+  şeyi içerir. Her yerde saklanması güvenlidir.
 - **Şifresiz yedek** (isteğe bağlı, uyarılır): kayıtlı API anahtarları dâhil
   her şeyin düz metin JSON'u. Yalnızca unutulan bir parolaya karşı son çare
   bir güvence olarak sunulur. Bir parola dosyası gibi ele alın.
-- **Rapor (.md), denetim günlüğü (.txt/.doc)**: doğası gereği düz metindir —
-  dışa aktarmanın amacı zaten budur. Bilinçli olarak paylaşın.
+- **Rapor (.md), denetim günlüğü (.txt/.doc), senaryo CSV'si**: doğası gereği
+  düz metindir — dışa aktarmanın amacı zaten budur. Bilinçli olarak paylaşın.
 
 ## Sizin sorumluluklarınız
 
 - Güçlü bir parola seçin; güvenlik sınırının tamamı odur.
-- Senaryolarınız düzenlemeye tabi veya gizlilik dereceli bilgiler içeriyorsa,
-  cihaz üstü yapay zekâyı ya da hiç yapay zekâ kullanmamayı tercih edin ve dışa
-  aktarmaları buna göre ele alın.
+- Senaryolarınız düzenlemeye tabi, gizli veya kişisel bilgiler içeriyorsa,
+  cihaz üstü yapay zekâyı kullanın ya da hiç yapay zekâ kullanmayın ve dışa
+  aktarmaları buna göre ele alın. Bu tür içeriği ücretsiz Cloudflare seçeneği
+  üzerinden göndermeyin.
 - Ortak kullanılan makinelerde otomatik kilidi kullanın (Ayarlar → Güvenlik)
   ve başından ayrılırken kasayı kilitleyin.
 

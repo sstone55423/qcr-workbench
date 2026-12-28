@@ -75,6 +75,18 @@ load-bearing: Theme → Vault (the gate) → I18n → Project.
   never cut a negative minimum off at zero without re-fitting. That was the
   behaviour before app version 1.2, and it put a lopsided loss range's
   expected loss about a third too high.
+- **The two in-app documents are promises, and each has six translations.**
+  `DATA-PRIVACY.md` and `AI-GOVERNANCE.md` render under Help; their translations
+  are in `docs/i18n/`. A change to where data goes — a new AI provider, a new
+  endpoint, a new thing in localStorage, a logging setting — changes
+  `DATA-PRIVACY.md` in the same commit, and every English edit reaches all six
+  translations. `docsI18n.test.js` compares each translation's sections, table
+  rows, list items, code terms and numbers with the English, and checks the
+  key-derivation counts, the provider names and the logging setting against
+  the code. The Help strings `help.s3`, `help.s4`, `help.s7`,
+  `aip.cloudflareNote` and `welcome.free` repeat the same claims in brief.
+  Keep URLs in these documents as plain text: a clicked link would leave the
+  app and lock the vault.
 - **No secrets outside the vault**: API keys live only in the encrypted
   `AppSettings` record. localStorage holds only non-secrets (theme, store
   registry, auto-lock minutes).

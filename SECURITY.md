@@ -18,9 +18,11 @@ keys while the vault is unlocked.
 ## Data-layer cryptography (sound — do not "fix" downward)
 
 - `src/lib/localdb/crypto.js`: AES-GCM-256 (authenticated) with a random 12-byte
-  IV per encryption, key derived via PBKDF2-SHA-256 with 250,000 iterations and a
-  random 16-byte salt. Keys are never persisted in plaintext and exist in memory
-  only while the vault is unlocked.
+  IV per encryption, key derived via PBKDF2-SHA-256 with 600,000 iterations and a
+  random 16-byte salt. Vaults and backups created by earlier versions used
+  250,000 iterations; each stores its own count, so they still open. Keys are
+  never persisted in plaintext and exist in memory only while the vault is
+  unlocked.
 - API keys are stored **encrypted in IndexedDB**, not in localStorage or plaintext.
 
 ## Content-Security-Policy
@@ -92,11 +94,19 @@ There are no `dangerouslySetInnerHTML` usages in the codebase. Keep it that way.
 ## Direct browser-to-provider API calls (intentional)
 
 `src/lib/anthropic.js` sets `anthropic-dangerous-direct-browser-access: true`, and
-`src/lib/ai.js` calls OpenAI/Gemini/DashScope/Ollama directly from the browser.
-This is a deliberate consequence of the local-first, bring-your-own-key design:
-there is no backend to proxy through. The user's own key is sent to the user's own
-chosen provider over TLS. A backend proxy would defeat the local-first model and
-move key custody to a server the user does not control.
+`src/lib/ai.js` calls OpenAI/Gemini/DashScope/Cerebras/Ollama directly from the
+browser. This is a deliberate consequence of the local-first, bring-your-own-key
+design: no backend ever holds a user's key. The user's own key is sent to the
+user's own chosen provider over TLS. A backend proxy for these providers would
+defeat the local-first model and move key custody to a server the user does not
+control.
+
+One provider does go through a server: the opt-in, keyless "Cloudflare Workers
+AI" option. It has no key to keep, and a browser cannot call Workers AI itself,
+so the prompt is posted to this app's own Worker (`/api/ai`), which passes it on
+and stores and logs nothing. It is used only when the user selects it, never as
+an automatic choice or fallback. See "The hosted Worker's public endpoints"
+below.
 
 - Note: the Gemini path (`src/lib/ai.js`, `invokeGemini`) passes the key as a URL
   query parameter because the Google Generative Language API expects `?key=`.
@@ -162,6 +172,14 @@ What the limits do, and what they do not:
   one-line change and records from then on. Cloudflare's network still handles
   every request, addresses included, as any host does; the setting governs
   what is kept in this account.
+- **Cloudflare's Network Error Logging is a zone setting, not part of this
+  repo.** While it is on (Cloudflare's default), the site's responses carry
+  `NEL` and `Report-To` headers that ask supporting browsers to report
+  connection failures to Cloudflare: the page address and the kind of failure.
+  Cloudflare states that it does not store the client address or share the
+  reports. `DATA-PRIVACY.md` discloses it. It can be switched off in the zone's
+  settings in the Cloudflare dashboard, after which that disclosure should be
+  removed.
 
 `/api/projects`, a D1-backed API from an earlier experiment, is switched off.
 The app never called it, it answered without a login, and anyone could write
@@ -186,8 +204,11 @@ records. Backups (`src/lib/backup.js`) are independently passphrase-encrypted.
 
 Institutional reviewers commonly ask about these frameworks. The honest answers
 follow from the architecture: there is **no service organization behind this
-app** — no server, no accounts, no vendor custody of user data. For AI-specific
-frameworks (EU AI Act, NIST AI RMF, ISO/IEC 42001), see `AI-GOVERNANCE.md`.
+app** — no accounts and no vendor custody of user data. The hosted build does
+run a server (the Worker above), and it stores nothing a user enters. The one
+path on which user text passes through it is the opt-in free AI, which the
+bullets below call out. For AI-specific frameworks (EU AI Act, NIST AI RMF,
+ISO/IEC 42001), see `AI-GOVERNANCE.md`.
 
 - **SOC 2 — not applicable by architecture, and no attestation is claimed.**
   SOC 2 attests that a *service organization* safeguards customer data it
@@ -197,25 +218,35 @@ frameworks (EU AI Act, NIST AI RMF, ISO/IEC 42001), see `AI-GOVERNANCE.md`.
   own SOC 2 attestations for its infrastructure, available from Cloudflare's
   compliance documentation.
 
-- **HIPAA — the app is not designed for PHI; no BAA exists or is needed with
-  the app itself.** Because no vendor ever receives or stores user data, there
-  is no "business associate" relationship to gloss over. One real caveat: the
-  **optional cloud AI features transmit scenario details (names, descriptions, computed figures) to the
-  user's own chosen AI provider**. A user analyzing PHI-adjacent material is
-  responsible for that provider relationship (including any BAA with the AI
-  vendor) — or can avoid the question entirely by using the on-device AI
-  options (WebLLM / Chrome built-in), which keep all text on the machine.
+- **HIPAA — the app is not designed for PHI; no BAA exists with the app
+  itself.** No vendor stores user data, so there is no stored-data "business
+  associate" relationship to gloss over. One real caveat: the **optional cloud
+  AI features transmit scenario details (names, descriptions, computed
+  figures) to an AI provider**. With a bring-your-own-key provider, a user
+  analyzing PHI-adjacent material is responsible for that provider
+  relationship (including any BAA with the AI vendor). The free Cloudflare
+  option is different: the text passes through the hosted site's Worker to
+  Cloudflare under the site operator's account, the user has no agreement with
+  either, and no BAA exists, so it must not be used for PHI. The on-device AI
+  options (WebLLM / Chrome built-in) avoid the question entirely by keeping all
+  text on the machine.
 
 - **FERPA — same shape as HIPAA.** The app never transmits or stores education
-  records off-device on its own; the only egress path is the user-initiated,
-  user-configured AI call described above. Institutional users handling
-  student data should apply their institution's rules to that choice of AI
-  provider.
+  records off-device on its own; the only egress paths are the user-initiated
+  AI calls described above. Institutional users handling student data should
+  apply their institution's rules to their choice of AI provider, and should
+  not send student data through the free Cloudflare option.
 
-- **GDPR — the app has no controller/processor role over user content.** It
-  collects no telemetry, sets no tracking identifiers, and processes personal
-  data only on the user's device under the user's control. Users exporting
-  data to a cloud AI provider are choosing their own processor. See
+- **GDPR — everything the app stores stays with the user.** It collects no
+  telemetry, sets no cookies or tracking identifiers, and keeps personal data
+  only on the user's device under the user's control. Users sending data to a
+  cloud AI provider with their own key are choosing their own processor. The
+  hosted site has two narrow, transient exceptions: the Worker uses a caller's
+  network address for a short-lived rate-limit count, and a prompt sent
+  through the opt-in free AI passes through the Worker to Cloudflare. This app
+  stores and logs neither. Whether those make the site's operator a controller
+  or processor for that moment is for the operator's own assessment; the app's
+  stated rule is not to send personal data through the free option. See
   `DATA-PRIVACY.md` for the full data-flow inventory.
 
 None of the above are compliance *certifications* — they are architectural
