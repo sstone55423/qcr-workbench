@@ -18,11 +18,12 @@ keys while the vault is unlocked.
 ## Data-layer cryptography (sound — do not "fix" downward)
 
 - `src/lib/localdb/crypto.js`: AES-GCM-256 (authenticated) with a random 12-byte
-  IV per encryption, key derived via PBKDF2-SHA-256 with 600,000 iterations and a
-  random 16-byte salt. Vaults and backups created by earlier versions used
-  250,000 iterations; each stores its own count, so they still open. Keys are
-  never persisted in plaintext and exist in memory only while the vault is
-  unlocked.
+  IV per encryption, key derived via PBKDF2-SHA-256 with 600,000 iterations
+  (`CURRENT_ITERATIONS`) and a random 16-byte salt. Vaults and backups created
+  by earlier versions used 250,000 iterations (`LEGACY_ITERATIONS`); each stores
+  its own count, so they still open. Do not remove the legacy constant — it is
+  the migration path, not dead code. Keys are never persisted in plaintext and
+  exist in memory only while the vault is unlocked.
 - API keys are stored **encrypted in IndexedDB**, not in localStorage or plaintext.
 
 ## Content-Security-Policy
