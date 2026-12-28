@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { BookOpen, Database, Sparkles, Key, ExternalLink, Zap, ShieldCheck, FileText, LifeBuoy, GraduationCap, Plug, Mail } from 'lucide-react';
 import { setTutorialState } from '@/lib/tutorial';
 import { Button } from '@/components/ui/button';
@@ -12,29 +13,12 @@ import { useI18n } from '@/lib/I18nContext';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle
 } from '@/components/ui/dialog';
-// The canonical docs, imported as raw markdown so the Help dialogs always render
-// the same source the repo ships. Translations live in docs/i18n/ as separate
-// lazy chunks (each notes that the English original is authoritative) and are
-// swapped in when a non-English language is active; English is the fallback.
-import privacyDoc from '../../DATA-PRIVACY.md?raw';
-import governanceDoc from '../../AI-GOVERNANCE.md?raw';
+// The privacy statement and the AI governance notes, in the active language
+// where a translation exists (src/lib/inAppDocs.js).
+import { DOC_CLASSES, privacyDoc, governanceDoc, loadPrivacyDoc, loadGovernanceDoc } from '@/lib/inAppDocs';
 // The MCP guide (v2 feature) ships English-only for now; it renders as-is for
 // every language and states that English is authoritative.
 import mcpGuideDoc from '../../docs/MCP-GUIDE.md?raw';
-
-const privacyTranslations = import.meta.glob('../../docs/i18n/DATA-PRIVACY.*.md', { query: '?raw', import: 'default' });
-const governanceTranslations = import.meta.glob('../../docs/i18n/AI-GOVERNANCE.*.md', { query: '?raw', import: 'default' });
-
-// Resolves a doc in the given language, falling back to the English original.
-async function loadDoc(loaders, language, fallback) {
-  const loader = loaders[Object.keys(loaders).find((k) => k.endsWith(`.${language}.md`)) || ''];
-  if (!loader) return fallback;
-  try {
-    return await loader();
-  } catch {
-    return fallback; // chunk fetch failed (e.g. offline before first use)
-  }
-}
 
 const sections = [
   { icon: BookOpen, titleKey: 'help.s1Title', contentKey: 'help.s1' },
@@ -49,7 +33,9 @@ const sections = [
 
 export default function Help() {
   const { t, language } = useI18n();
-  const [privacyOpen, setPrivacyOpen] = useState(false);
+  // Arriving from /privacy (see App.jsx) opens the statement straight away.
+  const location = useLocation();
+  const [privacyOpen, setPrivacyOpen] = useState(() => location.state?.doc === 'privacy');
   const [govOpen, setGovOpen] = useState(false);
   const [mcpOpen, setMcpOpen] = useState(false);
   const [privacyText, setPrivacyText] = useState(privacyDoc);
@@ -57,8 +43,8 @@ export default function Help() {
 
   useEffect(() => {
     let stale = false;
-    loadDoc(privacyTranslations, language, privacyDoc).then((text) => { if (!stale) setPrivacyText(text); });
-    loadDoc(governanceTranslations, language, governanceDoc).then((text) => { if (!stale) setGovText(text); });
+    loadPrivacyDoc(language).then((text) => { if (!stale) setPrivacyText(text); });
+    loadGovernanceDoc(language).then((text) => { if (!stale) setGovText(text); });
     return () => { stale = true; };
   }, [language]);
 
@@ -159,7 +145,7 @@ export default function Help() {
           <DialogHeader>
             <DialogTitle>{t('help.s7Title')}</DialogTitle>
           </DialogHeader>
-          <div className="prose prose-sm dark:prose-invert max-w-none">
+          <div className={DOC_CLASSES}>
             <ReactMarkdown remarkPlugins={[remarkGfm]}>{privacyText}</ReactMarkdown>
           </div>
         </DialogContent>
@@ -170,7 +156,7 @@ export default function Help() {
           <DialogHeader>
             <DialogTitle>{t('help.aiGovTitle')}</DialogTitle>
           </DialogHeader>
-          <div className="prose prose-sm dark:prose-invert max-w-none prose-table:text-xs">
+          <div className={DOC_CLASSES}>
             <ReactMarkdown remarkPlugins={[remarkGfm]}>{govText}</ReactMarkdown>
           </div>
         </DialogContent>
@@ -181,7 +167,7 @@ export default function Help() {
           <DialogHeader>
             <DialogTitle>{t('help.s8Title')}</DialogTitle>
           </DialogHeader>
-          <div className="prose prose-sm dark:prose-invert max-w-none prose-table:text-xs prose-pre:text-xs prose-pre:whitespace-pre-wrap">
+          <div className={DOC_CLASSES}>
             <ReactMarkdown remarkPlugins={[remarkGfm]}>{mcpGuideDoc}</ReactMarkdown>
           </div>
         </DialogContent>

@@ -26,9 +26,11 @@ with tail percentiles, and a cost-justified comparison of the controls you
 could buy to reduce it.
 
 It runs **entirely in the browser**. There is no account to create, nothing to
-install, and — critically — **no server that ever receives your risk data**.
-The site that hosts the app serves static files only; your scenarios, estimates,
-and results are computed on your machine and stored encrypted on your machine.
+install, and — critically — **no server that ever stores your risk data**. Your
+scenarios, estimates, and results are computed on your machine and stored
+encrypted on your machine. The hosted site serves the app's files and adds a
+few optional services (§4.3); the only one that ever sees scenario text is the
+free AI option, and only if you choose it.
 
 ---
 
@@ -49,8 +51,10 @@ Audit trail** — are stored in the browser's **IndexedDB as AES-GCM-256
 ciphertext**. The encryption key is never stored; it is *derived from your
 passphrase* each time you unlock:
 
-- **PBKDF2-SHA-256, 250,000 iterations, random 16-byte salt** → a 256-bit
-  AES-GCM key (`src/lib/localdb/crypto.js`).
+- **PBKDF2-SHA-256, 600,000 iterations, random 16-byte salt** → a 256-bit
+  AES-GCM key (`src/lib/localdb/crypto.js`). Vaults created by earlier
+  versions used 250,000 iterations; each vault stores its own count, so they
+  still open.
 - Each record is encrypted with a **fresh random 12-byte IV**; AES-GCM is
   authenticated, so tampering is detectable.
 - The derived key lives **only in memory** while the vault is unlocked. Locking
@@ -69,10 +73,12 @@ touches. They are stored **inside the same encrypted vault** (the
 `AppSettings` record), never in `localStorage` or plaintext. Only genuinely
 non-secret material lives in `localStorage`:
 
-- the **store registry** (workspace display names, optional hints — no
-  passphrases, no risk data),
+- the **store registry** (workspace display names, optional passphrase hints —
+  no passphrases, no risk data),
 - UI preferences that must be readable *before* the vault unlocks (theme,
-  language, auto-lock minutes),
+  auto-lock minutes) and a few flags (tutorial progress, "welcome shown", time
+  of the last backup, the switch for in-browser assistant tools). The language
+  choice is not here: it lives in the encrypted settings,
 - an **optional** lock-screen email, written only if the user explicitly enables
   "show on lock screen" and cleared when disabled.
 
@@ -85,15 +91,20 @@ real work. A non-secret registry lists them for the lock-screen picker; deleting
 a store is the *only* operation that destroys data, and it removes both the
 registry entry and the underlying database.
 
-### 2.4 The app makes zero network requests on its own
+### 2.4 Nothing about your work leaves without a click
 
-There is **no telemetry, no analytics, no error reporting, no update pings, and
-no first-party API** that receives content. Every byte that ever leaves the
-device does so because the user clicked something. The complete, exhaustive list
-of possible egress paths lives in [`DATA-PRIVACY.md`](DATA-PRIVACY.md); in
-summary they are: optional cloud-AI calls (browser → the provider *you*
-configured, with *your* key, no proxy), an optional one-time on-device model
-download, and web fonts. Nothing else.
+The app has **no telemetry, no analytics, no advertising and no error reporting
+of its own**. The only requests made without a click fetch the app's own files
+and check for a newer version; on the hosted site, Cloudflare's network-error
+reporting may also run, and it carries no user content. Every byte of user
+content that ever leaves the device does so because the user clicked something.
+The complete, exhaustive list of possible egress paths lives in
+[`DATA-PRIVACY.md`](DATA-PRIVACY.md); in summary they are: optional cloud-AI
+calls (browser → the provider *you* configured, with *your* key, no proxy), the
+opt-in free AI on the hosted site (browser → this app's Worker → Cloudflare
+Workers AI, with nothing stored or logged), optional on-device model downloads,
+and the calculation tools an AI assistant can be connected to. Fonts are
+self-hosted. Nothing else.
 
 ### 2.5 Backups put the user in control of durability
 
@@ -190,16 +201,18 @@ AI is entirely optional and, when used, is boxed in (full detail in
    and enter the model only on explicit, per-item user acceptance.
 3. **Provenance + audit.** Every AI output is labeled with provider, model, and
    timestamp, written to the audit log, and stamped into the exported report.
-4. **Privacy by architecture.** Cloud calls go **browser → provider directly**
-   with the user's own key — no proxy, no logging middleman. Fully on-device
-   options (WebLLM over WebGPU, Chrome built-in AI, local Ollama) keep all text
-   on the machine.
+4. **Privacy by architecture.** With the user's own key, cloud calls go
+   **browser → provider directly** — no proxy, no logging middleman. Fully
+   on-device options (WebLLM over WebGPU, Chrome built-in AI, local Ollama)
+   keep all text on the machine. The one opt-in exception is the hosted site's
+   free Cloudflare option (§4.3), which passes the prompt through the app's
+   Worker; the Worker stores and logs neither the prompt nor the answer.
 
-### 4.3 The v2 Cloudflare shell (optional hosting evolution)
+### 4.3 The Cloudflare shell (the hosted deployment)
 
-The `main` deployment is a purely static SPA. The v2 branch wraps the *same*
-static app in a single **Cloudflare Worker** (`worker/index.js`,
-`wrangler.jsonc`) that:
+The app began as a purely static SPA and still runs as one on any static host.
+The hosted deployment wraps the *same* static app in a single **Cloudflare
+Worker** (`worker/index.js`, `wrangler.jsonc`) that:
 
 - serves the built SPA via **Static Assets** with client-router fallback,
 - redirects `www → apex` so there is **one canonical origin** (and one PWA
@@ -209,12 +222,14 @@ static app in a single **Cloudflare Worker** (`worker/index.js`,
   **WebMCP** bridge for in-browser agents,
 - offers an optional **free, keyless AI provider** (`/api/ai` → Cloudflare
   Workers AI) alongside the bring-your-own-key providers,
-- keeps a **dormant D1 database** wired but unused — **by explicit choice, no
-  user risk data is stored in Cloudflare.**
+- uses a **D1 database for one thing**: a daily count of free-AI requests, a
+  date and a number — **by explicit choice, no user risk data is stored in
+  Cloudflare.**
 
 The important property is preserved: **the Cloudflare layer stores no user
 data.** The MCP endpoint is stateless (it computes and returns; it persists
-nothing), and the local-first vault remains the only home for scenarios and
+nothing), the free-AI route passes one prompt through and keeps neither it nor
+the answer, and the local-first vault remains the only home for scenarios and
 estimates. Cloudflare is infrastructure for *serving and computing*, not a data
 custodian.
 

@@ -4,7 +4,7 @@ import { clientKey, readJson } from '../http.js';
 import { MAX_PROMPT_CHARS, MAX_BODY_BYTES, MAX_OUTPUT_TOKENS, DEFAULT_DAILY_LIMIT } from '../ai.js';
 import { MAX_BATCH, MAX_BODY_BYTES as MCP_MAX_BODY_BYTES } from '../mcp.js';
 import { toolByName, REMOTE_MAX_ITERATIONS } from '@/lib/mcp/tools';
-import { ORIGIN, makeEnv, makeLimiter, call, fromApp, ask, rpc } from './helpers.js';
+import { ORIGIN, makeEnv, makeLimiter, call, fromApp, ask, askFrom, rpc } from './helpers.js';
 
 // The Worker is public and has no login. These tests pin the limits that make
 // that safe: each one fails if its guard is removed.
@@ -248,6 +248,59 @@ describe('/api/ai', () => {
       expect((await ask(env, 'hi', { 'cf-connecting-ip': '2001:db8:1:2::1' })).status).toBe(200);
       expect((await ask(env, 'hi', { 'cf-connecting-ip': '2001:db8:1:2:aaaa:bbbb:cccc:dddd' })).status).toBe(429);
       expect((await ask(env, 'hi', { 'cf-connecting-ip': '2001:db8:1:3::1' })).status).toBe(200);
+    });
+  });
+
+  describe('the Europe switch', () => {
+    const GERMANY = { country: 'DE', isEUCountry: '1' };
+
+    it('offers the free AI everywhere unless it is switched off', async () => {
+      for (const env of [makeEnv(), makeEnv({ AI_EUROPE: 'on' })]) {
+        expect((await askFrom(env, GERMANY)).status).toBe(200);
+      }
+    });
+
+    it.each([
+      ['an EU member state', GERMANY],
+      ['an EU state Cloudflare flags but this list does not know yet', { country: 'ZZ', isEUCountry: '1' }],
+      ['the rest of the EEA', { country: 'NO' }],
+      ['the United Kingdom', { country: 'GB' }],
+      ['Switzerland', { country: 'CH' }],
+      ['a French overseas department', { country: 'RE' }],
+      ['a country code in lower case', { country: 'ie' }],
+    ])('when off, refuses a caller in %s before reading the prompt or counting it', async (_label, cf) => {
+      quiet();
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-27T12:00:00Z'));
+      const env = makeEnv({ AI_EUROPE: 'off' });
+      const response = await askFrom(env, cf, 'A prompt that must not be taken in.');
+      expect(response.status).toBe(451);
+      expect(await response.json()).toMatchObject({ code: 'region' });
+      expect(env.AI.run).not.toHaveBeenCalled();
+      expect(env.AI_LIMITER.limit).not.toHaveBeenCalled();
+      expect(env.DB.count('2026-12-27')).toBe(0);
+    });
+
+    it.each([
+      ['the United States', { country: 'US' }],
+      ['Canada', { country: 'CA', isEUCountry: false }],
+      ['a caller whose country is unknown', {}],
+    ])('when off, still answers %s', async (_label, cf) => {
+      expect((await askFrom(makeEnv({ AI_EUROPE: 'off' }), cf)).status).toBe(200);
+    });
+
+    it('when off, still answers a request that carries no location at all', async () => {
+      expect((await ask(makeEnv({ AI_EUROPE: 'off' }))).status).toBe(200);
+    });
+
+    it('logs the refusal by its reason only', async () => {
+      const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      await askFrom(makeEnv({ AI_EUROPE: 'off' }), GERMANY, 'secret scenario text');
+      const logged = warned.mock.calls.map((args) => args.join(' ')).join('\n');
+      expect(logged).toContain('"reason":"region"');
+      expect(logged).not.toContain('secret scenario text');
+      expect(logged).not.toContain('DE');
+      expect(logged).not.toContain('203.0.113.7');
     });
   });
 

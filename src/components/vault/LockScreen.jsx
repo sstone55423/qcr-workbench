@@ -1,8 +1,18 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, lazy, Suspense } from 'react';
 import { BookOpen, Lock, ShieldCheck, Loader2, Upload, Plus, Database, Trash2, ChevronLeft, Eye, EyeOff } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { APP_SUPPORT_EMAIL } from '@/lib/citation';
+
+// Loaded only when opened, so the markdown renderer stays out of the first
+// download.
+const PrivacyDialog = lazy(() => import('@/components/PrivacyDialog'));
+
+// qcr-workbench.org/privacy is the statement's public address. A full page
+// load always starts locked, so that address lands on this screen: open the
+// statement straight away.
+const openedAtPrivacyAddress = () =>
+  typeof window !== 'undefined' && window.location.pathname.replace(/\/+$/, '') === '/privacy';
 
 // Password input with a show/hide toggle.
 function PasswordField({ value, onChange, placeholder, autoFocus = false, show, setShow }) {
@@ -45,6 +55,7 @@ export default function LockScreen({ stores, onUnlock, onCreate, onRestore, onDe
   const [show, setShow] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteText, setDeleteText] = useState('');
+  const [privacyOpen, setPrivacyOpen] = useState(openedAtPrivacyAddress);
   const fileRef = useRef(null);
 
   const reset = () => { setPassphrase(''); setConfirm(''); setName(''); setHint(''); setError(''); };
@@ -291,7 +302,19 @@ export default function LockScreen({ stores, onUnlock, onCreate, onRestore, onDe
             {APP_SUPPORT_EMAIL}
           </a>
         </p>
+        {/* The statement has to be readable before any data is entered. */}
+        <p>
+          <button type="button" onClick={() => setPrivacyOpen(true)} className="text-primary hover:underline">
+            Privacy
+          </button>
+        </p>
       </footer>
+
+      {privacyOpen && (
+        <Suspense fallback={null}>
+          <PrivacyDialog open onOpenChange={setPrivacyOpen} />
+        </Suspense>
+      )}
 
       {/* ---- Delete confirmation ---- */}
       {deleteTarget && (

@@ -54,10 +54,10 @@ not affiliated with or endorsed by the FAIR Institute.
 
 ## Architecture
 
-- **No backend.** A static SPA (React 19 + Vite 7 + Tailwind 4 + shadcn/ui).
-  The host serves files; it never sees data.
+- **No backend for your data.** A static SPA (React 19 + Vite 8 + Tailwind 4 +
+  shadcn/ui). The host serves files and stores nothing you enter.
 - **Encrypted vault.** All entities live in IndexedDB as AES-GCM-256
-  ciphertext under a PBKDF2-derived key (250k iterations). Locking the vault
+  ciphertext under a PBKDF2-derived key (600k iterations). Locking the vault
   drops the key from memory. A forgotten passphrase is unrecoverable by design.
 - **Multi-store.** Each workspace is its own IndexedDB database; switch from
   the lock screen.

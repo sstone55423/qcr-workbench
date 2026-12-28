@@ -74,6 +74,37 @@ describe('narrativeIsStale', () => {
   });
 });
 
+// The owner field usually holds a person's name. No prompt needs it, so no
+// prompt carries it — to any provider.
+describe('the risk owner is never sent to a model', () => {
+  const owned = { ...scenario, owner: 'Dana Okonkwo-Reyes', fair: {} };
+
+  it.each([
+    ['the narrative draft', async () => {
+      invokeAI.mockResolvedValue({ narrative: 'Body.', key_risks: [], recommended_actions: [] });
+      await draftExecutiveNarrative({
+        scenario: owned, expected,
+        simulation: { mean: 1, median: 0, percentile_95: 2, percentile_99: 3, probability_of_zero_loss: 0.5 },
+        comparison: { riskReduction: 1, annualCost: 1, netBenefit: 0 },
+      });
+    }],
+    ['assumption suggestions', async () => {
+      invokeAI.mockResolvedValue({ suggestions: [] });
+      await suggestScenarioAssumptions({ scenario: owned });
+    }],
+    ['treatment suggestions', async () => {
+      invokeAI.mockResolvedValue({ suggestions: [] });
+      await suggestScenarioTreatments({ scenario: owned, expected, treatments: [{ name: 'Existing control' }] });
+    }],
+  ])('%s', async (_label, run) => {
+    await run();
+    const { prompt } = invokeAI.mock.calls.at(-1)[0];
+    expect(prompt).toContain('Test scenario'); // the scenario itself is there
+    expect(prompt).not.toContain('Okonkwo');
+    expect(prompt).not.toContain('Owner:');
+  });
+});
+
 describe('suggestScenarioTreatments', () => {
   it('clamps AI-drafted numbers into valid treatment ranges and drops nameless entries', async () => {
     invokeAI.mockResolvedValue({

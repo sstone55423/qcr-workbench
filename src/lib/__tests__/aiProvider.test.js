@@ -12,8 +12,21 @@ describe('AI provider resolution', () => {
     expect(hasCredentials('cloudflare', { ai_provider: 'auto' })).toBe(false);
   });
 
-  it('uses Cloudflare only when it is explicitly selected', () => {
-    expect(resolveProvider({ ai_provider: 'cloudflare' })).toBe('cloudflare');
+  it('uses Cloudflare only when it is explicitly selected and its notice is confirmed', () => {
+    const confirmed = { cloudflare_ack_at: '2026-12-27T00:00:00.000Z' };
+    expect(resolveProvider({ ai_provider: 'cloudflare', ...confirmed })).toBe('cloudflare');
+    // Selected but not confirmed: nothing may be sent yet.
+    expect(resolveProvider({ ai_provider: 'cloudflare' })).toBeNull();
+    expect(resolveProvider({ ai_provider: 'cloudflare', cloudflare_ack_at: '' })).toBeNull();
+    // Confirmed but not selected: the confirmation alone never opts anyone in.
+    expect(resolveProvider({ ai_provider: 'auto', ...confirmed })).toBeNull();
+    expect(resolveProvider({ ...confirmed })).toBeNull();
+  });
+
+  it('an unconfirmed Cloudflare choice does not fall through to a provider that has a key', async () => {
+    const settings = { ai_provider: 'cloudflare', openai_key: 'k', language: 'en' };
+    expect(resolveProvider(settings)).toBeNull();
+    await expect(invokeAI({ prompt: 'hi', settings })).rejects.toThrow(/confirm the notice/);
   });
 
   it('auto picks the first provider that has credentials', () => {

@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Toaster } from "@/components/ui/toaster"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
+import { BrowserRouter as Router, Navigate, Route, Routes } from 'react-router-dom';
 import PageNotFound from './lib/PageNotFound';
 // Access is controlled entirely by the local encrypted vault (VaultProvider +
 // LockScreen). There is no account/auth layer — the passphrase is the gate.
@@ -59,6 +59,9 @@ const AppRoutes = () => {
               <Route path="/audit-log" element={<AuditLog />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/help" element={<Help />} />
+              {/* /privacy is the statement's public address. Before a store is
+                  open the lock screen answers it; afterwards it is under Help. */}
+              <Route path="/privacy" element={<Navigate to="/help" replace state={{ doc: 'privacy' }} />} />
             </Route>
             <Route path="*" element={<PageNotFound />} />
           </Routes>

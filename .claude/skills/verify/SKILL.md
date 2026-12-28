@@ -66,7 +66,12 @@ npm run cf:dev                                              # build + wrangler d
 - Worth probing: `/api/projects` → 404; a bare POST to `/api/ai` → 403; a
   24,001-character prompt → 413; the 21st `/api/ai` request in a minute → 429;
   `simulate_scenario` with 50,001 iterations → a tool error; the app's own
-  Settings → "Test AI Connection" with the Cloudflare provider selected → works.
+  Settings → "Test AI Connection" with the Cloudflare provider selected and
+  its confirmation ticked → works.
+- The Europe switch: `npx wrangler dev --var AI_EUROPE:off`. A caller outside
+  Europe (this machine, normally) still gets through; the refusal for a
+  European caller is covered by `worker/__tests__/`, since the country comes
+  from Cloudflare and cannot be set from here.
 - The daily count: `npx wrangler d1 execute qcr-workbench-db --local --command "SELECT * FROM ai_usage"`.
 
 ## Flows worth driving
@@ -91,5 +96,13 @@ npm run cf:dev                                              # build + wrangler d
 4. Lock → wrong passphrase rejected → correct passphrase → data persisted.
 5. Language cycle button (sidebar) → nav shows "Escenarios" (es), then
    "Szenarien"/"Projekte" (de).
+6. Privacy before any store (`e2e/privacy.spec.js`): the first screen's
+   "Privacy" link opens the statement, its Language box switches it, and
+   `/privacy` opens it directly. Inside the app both documents are under Help,
+   in the active language: nine sections in the privacy statement, seven
+   numbered principles in the governance notes, and no web links in either.
+7. The free AI's confirmation: Settings → Active Provider → "Cloudflare Workers
+   AI (free)" shows a tick box; "Test AI Connection" stays disabled until it is
+   ticked. Nothing may be sent to `/api/ai` before that.
 
 Watch `page.on('pageerror')` / console errors — the app should produce none.
