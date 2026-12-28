@@ -15,6 +15,7 @@ npm run typecheck  # tsc over JS (checkJs); __tests__ excluded
 npm run lint
 npm run cf:dev     # build + run the Worker locally
 npm run cf:deploy  # build + deploy the Worker — production, ask first
+npm run verify:mcp # after a deploy: the live tools against independent math
 ```
 
 ## Architecture in one breath

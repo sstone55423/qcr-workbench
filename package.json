@@ -12,6 +12,7 @@
     "preview": "npx vite preview",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "verify:mcp": "node scripts/verify-mcp.mjs",
     "security-audit": "node security-audit/index.mjs",
     "security-audit:all": "node security-audit/index.mjs --all",
     "licenses:check": "npx --yes license-checker-rseidelsohn@4 --production --excludePrivatePackages --onlyAllow \"MIT;ISC;Apache-2.0;BSD-2-Clause;BSD-3-Clause;0BSD;OFL-1.1;CC0-1.0;Unlicense;MIT AND ISC\"",

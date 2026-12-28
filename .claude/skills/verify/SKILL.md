@@ -63,6 +63,13 @@ npm run cf:dev                                              # build + wrangler d
   removed in 1.5 and must stay gone); `simulate_scenario` with 50,001
   iterations → a tool error; the 121st `/mcp` request in a minute → 429.
 
+- After a deploy, wait a minute, then `npm run verify:mcp`: about 60 spaced
+  requests to the live `/mcp`, each answer compared with FAIR formulas written
+  separately from the app's (`scripts/mcp-battery.mjs`). Run it once, not in a
+  loop: the endpoint allows 120 requests a minute per address. Add a local
+  address to check `npm run cf:dev` instead. The same checks run inside
+  `npm test` (`worker/__tests__/independentMath.test.js`).
+
 ## Flows worth driving
 
 1. Vault create → project → "Load sample scenarios" opens the industry-example
