@@ -1,10 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import worker from '../index.js';
 import { clientKey, readJson } from '../http.js';
-import { MAX_PROMPT_CHARS, MAX_BODY_BYTES, MAX_OUTPUT_TOKENS, DEFAULT_DAILY_LIMIT } from '../ai.js';
 import { MAX_BATCH, MAX_BODY_BYTES as MCP_MAX_BODY_BYTES } from '../mcp.js';
 import { toolByName, REMOTE_MAX_ITERATIONS } from '@/lib/mcp/tools';
-import { ORIGIN, makeEnv, makeLimiter, call, fromApp, ask, askFrom, rpc } from './helpers.js';
+import { ORIGIN, makeEnv, makeLimiter, call, rpc } from './helpers.js';
 
 // The Worker is public and has no login. These tests pin the limits that make
 // that safe: each one fails if its guard is removed.
@@ -89,338 +89,35 @@ describe('routing', () => {
   });
 });
 
-describe('/api/ai', () => {
-  it('passes the prompt to the model with an answer cap and returns its text', async () => {
-    const env = makeEnv();
-    const response = await ask(env, 'Summarise this.');
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ text: 'OK' });
-    expect(env.AI.run).toHaveBeenCalledTimes(1);
-    const [model, input] = env.AI.run.mock.calls[0];
-    expect(model).toBe('@cf/meta/llama-3.3-70b-instruct-fp8-fast');
-    expect(input).toEqual({
-      messages: [{ role: 'user', content: 'Summarise this.' }],
-      max_tokens: MAX_OUTPUT_TOKENS,
-    });
-  });
+// Until app version 1.5 the Worker relayed prompts to a free hosted model.
+// That put user text on this server, so the route was removed. These fail if
+// it, or anything like it, comes back.
+describe('no AI relay', () => {
+  const prompt = {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' },
+    body: JSON.stringify({ prompt: 'Summarise this scenario.' }),
+  };
 
-  it.each([
-    ['a parsed object, which the binding returns when the model\'s text is valid JSON', { suggestions: [{ text: 'a' }] }, '{"suggestions":[{"text":"a"}]}'],
-    ['a parsed list', ['a', 'b'], '["a","b"]'],
-    ['nothing', undefined, ''],
-    ['null', null, ''],
-  ])('always answers with text, even when the model\'s answer arrives as %s', async (_label, answer, text) => {
-    const env = makeEnv({ AI: { run: vi.fn(async () => ({ response: answer })) } });
-    const response = await ask(env);
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ text });
-  });
-
-  it('accepts POST only', async () => {
-    const env = makeEnv();
-    const response = await call(env, '/api/ai');
-    expect(response.status).toBe(405);
-    expect(response.headers.get('allow')).toBe('POST');
-    expect(env.AI.run).not.toHaveBeenCalled();
-  });
-
-  describe('answers only the app itself', () => {
-    const refused = async (headers) => {
-      quiet();
-      const env = makeEnv();
-      const response = await call(env, '/api/ai', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', ...headers },
-        body: JSON.stringify({ prompt: 'hi' }),
-      });
-      expect(env.AI.run).not.toHaveBeenCalled();
-      expect(env.DB.prepare).not.toHaveBeenCalled();
-      return response;
-    };
-
-    it('refuses a request another website makes through a visitor\'s browser', async () => {
-      const response = await refused({ 'sec-fetch-site': 'cross-site', origin: 'https://evil.example' });
-      expect(response.status).toBe(403);
-      expect((await response.json()).code).toBe('origin');
-    });
-
-    it('trusts the browser\'s own verdict over a copied Origin header', async () => {
-      const response = await refused({ 'sec-fetch-site': 'cross-site', origin: ORIGIN });
-      expect(response.status).toBe(403);
-    });
-
-    it('refuses a sibling site as well', async () => {
-      expect((await refused({ 'sec-fetch-site': 'same-site', origin: 'https://local.qcr-workbench.org' })).status).toBe(403);
-    });
-
-    it('refuses a bare request with neither header', async () => {
-      expect((await refused({})).status).toBe(403);
-    });
-
-    it('falls back to Origin for a browser that sends no Sec-Fetch-Site', async () => {
-      const env = makeEnv();
-      const init = (origin) => ({
-        method: 'POST',
-        headers: { 'content-type': 'application/json', origin },
-        body: JSON.stringify({ prompt: 'hi' }),
-      });
-      vi.spyOn(console, 'warn').mockImplementation(() => {});
-      expect((await call(env, '/api/ai', init(ORIGIN))).status).toBe(200);
-      expect((await call(env, '/api/ai', init('https://evil.example'))).status).toBe(403);
-    });
-  });
-
-  it('wants JSON', async () => {
-    quiet();
-    const env = makeEnv();
-    const response = await call(env, '/api/ai', {
-      ...fromApp({ prompt: 'hi' }, { 'content-type': 'text/plain' }),
-    });
-    expect(response.status).toBe(415);
-    expect(env.AI.run).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ['a missing prompt', {}],
-    ['an empty prompt', { prompt: '   ' }],
-    ['a prompt that is not text', { prompt: { text: 'hi' } }],
-    ['a body that is not JSON', '{"prompt": '],
-  ])('refuses %s', async (_label, body) => {
-    quiet();
-    const env = makeEnv();
-    const response = await call(env, '/api/ai', fromApp(body));
-    expect(response.status).toBe(400);
-    expect((await response.json()).code).toBe('prompt_required');
+  it('answers /api/ai with 404 and passes the prompt to no model and no database', async () => {
+    const env = makeEnv({ AI: { run: vi.fn(async () => ({ response: 'OK' })) } });
+    const response = await call(env, '/api/ai', prompt);
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: 'unknown endpoint' });
     expect(env.AI.run).not.toHaveBeenCalled();
     expect(env.DB.prepare).not.toHaveBeenCalled();
   });
 
-  describe('size caps', () => {
-    it('accepts a prompt at the cap and refuses one character more', async () => {
-      quiet();
-      const env = makeEnv();
-      expect((await ask(env, 'a'.repeat(MAX_PROMPT_CHARS))).status).toBe(200);
-      const over = await ask(env, 'a'.repeat(MAX_PROMPT_CHARS + 1));
-      expect(over.status).toBe(413);
-      expect((await over.json()).code).toBe('too_long');
-      expect(env.AI.run).toHaveBeenCalledTimes(1);
-    });
-
-    it('refuses an oversized body from its declared length, without reading it', async () => {
-      quiet();
-      const env = makeEnv();
-      const response = await call(env, '/api/ai', fromApp({ prompt: 'hi' }, { 'content-length': String(MAX_BODY_BYTES + 1) }));
-      expect(response.status).toBe(413);
-      expect(env.AI.run).not.toHaveBeenCalled();
-    });
-
-    it('refuses a body with no declared length once it has grown past the cap', async () => {
-      quiet();
-      const env = makeEnv();
-      // Valid JSON, three times the cap, arriving in pieces with no Content-Length.
-      const text = JSON.stringify({ prompt: 'hi', padding: 'x'.repeat(3 * MAX_BODY_BYTES) });
-      const request = new Request(`${ORIGIN}/api/ai`, { ...fromApp(''), body: inPieces(text).body, duplex: 'half' });
-      const response = await worker.fetch(request, env);
-      expect(response.status).toBe(413);
-      expect((await response.json()).code).toBe('too_long');
-      expect(env.AI.run).not.toHaveBeenCalled();
-    });
+  it('has no AI binding, AI setting or AI rate limit in its configuration', () => {
+    const config = readFileSync('wrangler.jsonc', 'utf8');
+    expect(config).not.toMatch(/"ai"\s*:/);
+    expect(config).not.toMatch(/AI_DAILY_LIMIT|AI_EUROPE|AI_LIMITER/);
   });
 
-  describe('burst limit per address', () => {
-    it('refuses once an address is over its limit, without calling the model', async () => {
-      quiet();
-      const env = makeEnv({ AI_LIMITER: makeLimiter(2) });
-      expect((await ask(env)).status).toBe(200);
-      expect((await ask(env)).status).toBe(200);
-      const third = await ask(env);
-      expect(third.status).toBe(429);
-      expect(third.headers.get('retry-after')).toBe('60');
-      expect((await third.json()).code).toBe('busy');
-      expect(env.AI.run).toHaveBeenCalledTimes(2);
-      // Another address has its own count.
-      expect((await ask(env, 'hi', { 'cf-connecting-ip': '203.0.113.8' })).status).toBe(200);
-    });
-
-    it('counts one IPv6 /64 network as one caller', async () => {
-      quiet();
-      const env = makeEnv({ AI_LIMITER: makeLimiter(1) });
-      expect((await ask(env, 'hi', { 'cf-connecting-ip': '2001:db8:1:2::1' })).status).toBe(200);
-      expect((await ask(env, 'hi', { 'cf-connecting-ip': '2001:db8:1:2:aaaa:bbbb:cccc:dddd' })).status).toBe(429);
-      expect((await ask(env, 'hi', { 'cf-connecting-ip': '2001:db8:1:3::1' })).status).toBe(200);
-    });
-  });
-
-  describe('the Europe switch', () => {
-    const GERMANY = { country: 'DE', isEUCountry: '1' };
-
-    it('offers the free AI everywhere unless it is switched off', async () => {
-      for (const env of [makeEnv(), makeEnv({ AI_EUROPE: 'on' })]) {
-        expect((await askFrom(env, GERMANY)).status).toBe(200);
-      }
-    });
-
-    it.each([
-      ['an EU member state', GERMANY],
-      ['an EU state Cloudflare flags but this list does not know yet', { country: 'ZZ', isEUCountry: '1' }],
-      ['the rest of the EEA', { country: 'NO' }],
-      ['the United Kingdom', { country: 'GB' }],
-      ['Switzerland', { country: 'CH' }],
-      ['a French overseas department', { country: 'RE' }],
-      ['a country code in lower case', { country: 'ie' }],
-    ])('when off, refuses a caller in %s before reading the prompt or counting it', async (_label, cf) => {
-      quiet();
-      vi.useFakeTimers();
-      vi.setSystemTime(new Date('2026-12-27T12:00:00Z'));
-      const env = makeEnv({ AI_EUROPE: 'off' });
-      const response = await askFrom(env, cf, 'A prompt that must not be taken in.');
-      expect(response.status).toBe(451);
-      expect(await response.json()).toMatchObject({ code: 'region' });
-      expect(env.AI.run).not.toHaveBeenCalled();
-      expect(env.AI_LIMITER.limit).not.toHaveBeenCalled();
-      expect(env.DB.count('2026-12-27')).toBe(0);
-    });
-
-    it.each([
-      ['the United States', { country: 'US' }],
-      ['Canada', { country: 'CA', isEUCountry: false }],
-      ['a caller whose country is unknown', {}],
-    ])('when off, still answers %s', async (_label, cf) => {
-      expect((await askFrom(makeEnv({ AI_EUROPE: 'off' }), cf)).status).toBe(200);
-    });
-
-    it('when off, still answers a request that carries no location at all', async () => {
-      expect((await ask(makeEnv({ AI_EUROPE: 'off' }))).status).toBe(200);
-    });
-
-    it('logs the refusal by its reason only', async () => {
-      const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      await askFrom(makeEnv({ AI_EUROPE: 'off' }), GERMANY, 'secret scenario text');
-      const logged = warned.mock.calls.map((args) => args.join(' ')).join('\n');
-      expect(logged).toContain('"reason":"region"');
-      expect(logged).not.toContain('secret scenario text');
-      expect(logged).not.toContain('DE');
-      expect(logged).not.toContain('203.0.113.7');
-    });
-  });
-
-  describe('daily allowance', () => {
-    it('stops at the configured number of requests and starts again the next UTC day', async () => {
-      quiet();
-      vi.useFakeTimers();
-      vi.setSystemTime(new Date('2026-12-27T23:50:00Z'));
-      const env = makeEnv({ AI_DAILY_LIMIT: '3' });
-      for (let i = 0; i < 3; i++) expect((await ask(env)).status).toBe(200);
-      const fourth = await ask(env);
-      expect(fourth.status).toBe(429);
-      expect((await fourth.json()).code).toBe('daily_limit');
-      expect(env.AI.run).toHaveBeenCalledTimes(3);
-      expect(env.DB.count('2026-12-27')).toBe(3);
-
-      vi.setSystemTime(new Date('2026-12-28T00:00:05Z'));
-      expect((await ask(env)).status).toBe(200);
-      expect(env.DB.count('2026-12-28')).toBe(1);
-      expect(env.DB.count('2026-12-27')).toBe(3);
-    });
-
-    it('is not used up by requests that are refused for another reason', async () => {
-      quiet();
-      vi.useFakeTimers();
-      vi.setSystemTime(new Date('2026-12-27T12:00:00Z'));
-      const env = makeEnv({ AI_DAILY_LIMIT: '1', AI_LIMITER: makeLimiter(3) });
-      await ask(env, 'a'.repeat(MAX_PROMPT_CHARS + 1));               // too long
-      await call(env, '/api/ai', fromApp({}));                         // no prompt
-      await ask(env, 'hi', { 'sec-fetch-site': 'cross-site' });        // not the app
-      expect(env.DB.count('2026-12-27')).toBe(0);
-      expect((await ask(env)).status).toBe(200);
-      expect((await ask(env)).status).toBe(429);                       // over the burst limit
-      expect(env.DB.count('2026-12-27')).toBe(1);
-    });
-
-    it('never lets simultaneous requests share the last place', async () => {
-      quiet();
-      const env = makeEnv({ AI_DAILY_LIMIT: '5' });
-      const statuses = (await Promise.all(Array.from({ length: 12 }, () => ask(env)))).map((r) => r.status);
-      expect(statuses.filter((s) => s === 200)).toHaveLength(5);
-      expect(statuses.filter((s) => s === 429)).toHaveLength(7);
-      expect(env.AI.run).toHaveBeenCalledTimes(5);
-    });
-
-    it('uses the built-in default when the setting is missing or not a number', async () => {
-      quiet();
-      vi.useFakeTimers();
-      vi.setSystemTime(new Date('2026-12-27T12:00:00Z'));
-      for (const setting of [undefined, '', 'plenty', '-5']) {
-        const env = makeEnv({ AI_DAILY_LIMIT: setting });
-        env.DB.sqlite.prepare('INSERT INTO ai_usage (day, requests) VALUES (?, ?)').run('2026-12-27', DEFAULT_DAILY_LIMIT - 1);
-        expect((await ask(env)).status, `setting ${setting}`).toBe(200);
-        expect((await ask(env)).status, `setting ${setting}`).toBe(429);
-      }
-    });
-
-    it('switches the service off at zero, touching nothing', async () => {
-      quiet();
-      const env = makeEnv({ AI_DAILY_LIMIT: '0' });
-      const response = await ask(env);
-      expect(response.status).toBe(503);
-      expect((await response.json()).code).toBe('off');
-      expect(env.AI.run).not.toHaveBeenCalled();
-      expect(env.DB.prepare).not.toHaveBeenCalled();
-      expect(env.AI_LIMITER.limit).not.toHaveBeenCalled();
-    });
-
-    it('stays shut when the count cannot be kept', async () => {
-      const logged = quiet();
-      const env = makeEnv();
-      env.DB.sqlite.exec('DROP TABLE ai_usage'); // e.g. the migration was never applied
-      const response = await ask(env);
-      expect(response.status).toBe(503);
-      expect((await response.json()).code).toBe('unavailable');
-      expect(env.AI.run).not.toHaveBeenCalled();
-      expect(logged.mock.calls[0][0]).toContain('ai_usage_count_failed');
-    });
-  });
-
-  describe('when the model fails', () => {
-    const failing = (message) => makeEnv({ AI: { run: vi.fn(async () => { throw new Error(message); }) } });
-
-    it('gives a plain answer and keeps the internal message out of it', async () => {
-      const logged = quiet();
-      const response = await ask(failing('InferenceUpstreamError: backend node gpu-17 unreachable'));
-      expect(response.status).toBe(503);
-      const text = await response.text();
-      expect(JSON.parse(text).code).toBe('unavailable');
-      expect(text).not.toContain('gpu-17');
-      expect(logged.mock.calls[0][0]).toContain('gpu-17');
-    });
-
-    it('reports the account\'s own daily allocation running out as the daily limit', async () => {
-      quiet();
-      const response = await ask(failing('3036: You have used up your daily free allocation of 10,000 neurons.'));
-      expect(response.status).toBe(429);
-      expect((await response.json()).code).toBe('daily_limit');
-    });
-
-    it('reports a capacity shortage as busy', async () => {
-      quiet();
-      const response = await ask(failing('3040: Capacity temporarily exceeded, please try again.'));
-      expect(response.status).toBe(429);
-      expect((await response.json()).code).toBe('busy');
-    });
-  });
-
-  it('never logs the prompt', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    const secret = 'CONFIDENTIAL-SCENARIO-TEXT';
-    const env = makeEnv({ AI_DAILY_LIMIT: '1', AI: { run: vi.fn(async () => { throw new Error('boom'); }) } });
-    await ask(env, secret);                                   // model failure
-    await ask(env, secret);                                   // daily limit
-    await ask(env, secret + 'a'.repeat(MAX_PROMPT_CHARS));    // too long
-    const everything = [...warn.mock.calls, ...error.mock.calls, ...log.mock.calls].flat().join('\n');
-    expect(everything).not.toContain(secret);
-    expect(everything).not.toContain('203.0.113.7'); // nor the caller's address
+  it('routes exactly two endpoints of its own: /api/health and /mcp', async () => {
+    const source = readFileSync('worker/index.js', 'utf8');
+    const routed = [...source.matchAll(/url\.pathname (?:===|!==) '([^']+)'/g)].map((m) => m[1]);
+    expect([...new Set(routed)].sort()).toEqual(['/api/health', '/mcp']);
   });
 });
 

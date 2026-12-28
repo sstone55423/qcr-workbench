@@ -3,7 +3,7 @@
 Local-first React SPA for FAIR-based quantitative cyber risk analysis. The app
 has no backend for user data, no telemetry and no env vars: everything a user
 enters stays in their browser. The hosted build is served by a small Cloudflare
-Worker (`worker/`) that adds three public endpoints — see the Worker rule
+Worker (`worker/`) that adds two public endpoints — see the Worker rule
 below. v0 (Streamlit prototype) lives at git tag `v0`.
 
 ## Commands
@@ -13,7 +13,7 @@ npm run dev / build / preview
 npm test           # vitest — math, store, backup, i18n parity
 npm run typecheck  # tsc over JS (checkJs); __tests__ excluded
 npm run lint
-npm run cf:dev     # build + run the Worker locally (AI calls there are REAL)
+npm run cf:dev     # build + run the Worker locally
 npm run cf:deploy  # build + deploy the Worker — production, ask first
 ```
 
@@ -56,19 +56,25 @@ load-bearing: Theme → Vault (the gate) → I18n → Project.
 - **AI never computes numbers** — prompts embed computed figures; anything
   AI-written enters the model only via explicit user acceptance, with
   provenance + audit log. See `AI-GOVERNANCE.md`.
-- **The Worker is public and has no login** (`worker/`: `/api/ai`, `/mcp`).
-  Every limit in it is load-bearing and pinned by `worker/__tests__/`: body
-  size, prompt and answer caps, per-address burst limits, the simulated-years
-  cap per request, the daily AI allowance counted in D1 (`AI_DAILY_LIMIT`
-  in `wrangler.jsonc`), and the switch that turns the free AI off for callers
-  in Europe (`AI_EUROPE`). Never log a prompt, an answer or a caller's address.
-  `worker/projects.js` is parked — do not route it until requests are
-  authenticated. A new migration goes out before the Worker that needs it
-  (`npm run d1:apply:remote`, then `npm run cf:deploy`). See `SECURITY.md`.
-- **The free AI asks for JSON in the prompt; `parseResult` (`src/lib/ai.js`)
-  parses it.** Workers AI's JSON mode was measured and rejected — it returned
-  the suggestion lists empty. The note at the top of `worker/ai.js` has the
-  figures; re-measure before changing the approach.
+- **The Worker is public and has no login** (`worker/`: `/api/health`,
+  `/mcp`). Every limit in it is load-bearing and pinned by `worker/__tests__/`:
+  body size, calls per batch, the per-address burst limit and the
+  simulated-years cap per request. Never log a request's content or a caller's
+  address. `worker/projects.js` is parked — do not route it until requests are
+  authenticated. D1 is bound but dormant. See `SECURITY.md`.
+- **No server receives what a user types (the Zero-Custody rule).** The app is
+  the reference implementation of `docs/whitepaper-zero-custody.md`, whose five
+  properties must all hold. AI runs on the device or goes straight from the
+  browser to a provider the user holds the key for; it is never relayed. Until
+  version 1.5 the Worker relayed a free hosted model at `/api/ai`; that broke
+  the rule and was removed. Do not add a Worker route, an AI binding or a
+  same-origin `fetch` that carries user content — `aiProvider.test.js`,
+  `docsI18n.test.js` and `worker/__tests__/` fail if one appears. A hosted
+  model cannot be offered without a relay, so the answer to "add a free AI"
+  is the on-device options.
+- **Models are asked for JSON in the prompt; `parseResult` (`src/lib/ai.js`)
+  parses it** and repairs raw line breaks inside strings, which small models
+  emit.
 - **Interval entry reports the range it achieved** (`calibrateEstimate` in
   `src/lib/qcr/calibration.js`, shared by the Assumptions panel and the
   `calibrate_estimate` MCP tool). The `range` it returns is measured from the
@@ -84,16 +90,14 @@ load-bearing: Theme → Vault (the gate) → I18n → Project.
   translations. `docsI18n.test.js` compares each translation's sections, table
   rows, list items, code terms and numbers with the English, and checks the
   key-derivation counts, the provider names and the logging setting against
-  the code. The Help strings `help.s3`, `help.s4`, `help.s7`,
-  `aip.cloudflareNote` and `welcome.free` repeat the same claims in brief.
+  the code. The Help strings `help.s3`, `help.s4`, `help.s7`
+  and `welcome.free` repeat the same claims in brief.
   Keep web addresses in these documents as plain text: a clicked link would
   leave the app and lock the vault.
 - **The privacy statement is public, and prompts stay impersonal.**
   `DATA-PRIVACY.md` must be readable before any data is entered: the lock
   screen links to it and `/privacy` opens it (`e2e/privacy.spec.js`). No AI
-  prompt carries `scenario.owner`, which is usually a person's name. The free
-  Cloudflare option sends nothing until the user has confirmed the notice
-  beside the setting (`cloudflare_ack_at`, checked in `hasCredentials`).
+  prompt carries `scenario.owner`, which is usually a person's name.
 - **No secrets outside the vault**: API keys live only in the encrypted
   `AppSettings` record. localStorage holds only non-secrets (theme, store
   registry, auto-lock minutes).

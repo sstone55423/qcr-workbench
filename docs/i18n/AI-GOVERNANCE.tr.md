@@ -5,10 +5,9 @@
 QCR Workbench, isteğe bağlı olarak yapay zekâ modelleri kullanabilir. NIST AI
 RMF, ISO/IEC 42001 ve EU AI Act çerçevesinde bu uygulama, üçüncü taraf genel
 amaçlı modellerin **dağıtıcısıdır** (deployer), sağlayıcısı değildir: hiçbir
-model içermez ve hiçbir şey eğitmez; kullanılan her modeli kullanıcı seçer.
-Çoğu sağlayıcıda kimlik bilgilerini de kullanıcı verir. Tek istisna,
-barındırılan sitenin ücretsiz seçeneğidir: burada siteyi işleten kişi, üçüncü
-taraf bir modeli anahtarsız olarak kullanıma sunar (ilke 5).
+model içermez ve hiçbir şey eğitmez; kullanılan her modeli kullanıcı seçer:
+kendi cihazında çalışan bir model ya da kimlik bilgileri kendisinde olan bir
+sağlayıcı.
 
 ## İlkeler (yalnızca politikayla değil, kodda uygulanır)
 
@@ -35,19 +34,14 @@ taraf bir modeli anahtarsız olarak kullanıma sunar (ilke 5).
    çağrıları, doğrudan tarayıcıdan kullanıcının seçtiği sağlayıcıya gider —
    vekil sunucu yok, aracı yok, günlükleme katmanı yok. Tamamen yerel
    seçenekler (WebGPU üzerinde WebLLM, Chrome yerleşik yapay zekâ, yerel
-   Ollama) birinci sınıftır ve tüm içeriği cihaz üstünde tutar. Barındırılan
-   sitede, açıkça seçilmesi gereken bir istisna vardır: ücretsiz ve anahtarsız
-   Cloudflare Workers AI seçeneği, istemi sitenin kendi sunucusu üzerinden
-   Cloudflare'e gönderir. Bu sunucu istemin veya yanıtın kopyasını tutmaz ve
-   ikisini de günlüğe yazmaz. Uygulama, seçeneğin ilk kullanımından önce
-   kullanıcıdan bunu onaylamasını ister ve siteyi işleten kişi seçeneği
-   Avrupa'daki ziyaretçiler için kapatabilir. Hiçbir istem, hiçbir sağlayıcıya
-   risk sahibinin adını taşımaz. Bkz. `DATA-PRIVACY.md`.
+   Ollama) birinci sınıftır ve tüm içeriği cihaz üstünde tutar. Hiçbir istem bu
+   sitenin sunucusundan geçmez: sitenin kendine ait bir yapay zekâ hizmeti
+   yoktur. Hiçbir istem, hiçbir sağlayıcıya risk sahibinin adını taşımaz. Bkz.
+   `DATA-PRIVACY.md`.
 6. **Sessiz yönlendirme yok.** Kullanıcının seçtiği sağlayıcı kullanılır ya da
    çağrı başarısız olur; uygulama asla başka bir sağlayıcıya geçmez, böylece
    bir istem kullanıcının seçmediği bir yere gidemez. "Otomatik" seçiliyken
-   uygulama, kullanıcının kurduğu ilk sağlayıcıyı kullanır ve ücretsiz
-   Cloudflare seçeneğini asla seçmez.
+   uygulama, kullanıcının kurduğu ilk sağlayıcıyı kullanır.
 7. **Denetlenebilirlik.** Her yapay zekâ üretimi, sağlayıcıyı adlandıran bir
    `AuditEvent` (kategori `ai`) yazar; böylece bir denetçi, nelerin yapay zekâ
    destekli olduğunu yeniden kurgulayabilir.
@@ -103,10 +97,5 @@ kendisi tahmin etmek zorunda kalmaz.
   hakkında söyledikleri için de aynısı geçerlidir.
 - **Sağlayıcıya maruziyet**: bir bulut sağlayıcısının kullanılması, senaryo
   metnini, kullanıcının o sağlayıcıyla kendi sözleşmesi kapsamında ona
-  gönderir. Ücretsiz Cloudflare seçeneğinde böyle bir sözleşme yoktur: metin,
-  barındırılan sitenin sunucusundan geçerek siteyi işletenin hesabı altında
-  Cloudflare'e gider. Düzenlemeye tabi, gizli veya kişisel içerik için cihaz
-  üstü seçenekler kullanılmalıdır.
-- **Paylaşılan ücretsiz hizmet**: ücretsiz seçeneğin, tüm ziyaretçilerin
-  paylaştığı günlük bir kotası vardır; meşgul olabilir veya tükenmiş olabilir.
-  Analizin hiçbir bölümü ona bağlı değildir.
+  gönderir. Düzenlemeye tabi, gizli veya kişisel içerik için cihaz üstü
+  seçenekler kullanılmalıdır.

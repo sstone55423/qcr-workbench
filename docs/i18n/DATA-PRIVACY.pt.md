@@ -2,7 +2,7 @@
 
 > Tradução do original em inglês (`DATA-PRIVACY.md`); a versão em inglês é a autoritativa.
 
-Data de vigência: 2026-12-27.
+Data de vigência: 2026-12-28.
 
 O QCR Workbench foi projetado para que **seus dados de risco não possam sair do
 seu dispositivo sem uma ação sua**. Este documento é a declaração de
@@ -78,33 +78,10 @@ auditoria nem nada de outros cenários.
 | No dispositivo: o modelo WebLLM integrado ou a IA integrada do Chrome | Para lugar nenhum. O modelo roda no seu navegador. |
 | Ollama local | Para o endereço que você informou, normalmente o seu próprio computador |
 | Sua própria chave: Anthropic, OpenAI, Google Gemini, Alibaba Qwen, Cerebras | **Diretamente do seu navegador para esse provedor**, autenticado com a sua chave. O servidor deste site não participa. |
-| Cloudflare Workers AI (gratuito, sem chave; apenas no site hospedado) | Para o servidor deste site, que o repassa ao serviço de IA da Cloudflare e devolve a resposta |
 
-**A opção gratuita da Cloudflare é o único caminho de IA que passa pelo
-servidor deste site.** Ela só é usada quando você a seleciona como provedor
-ativo, nunca automaticamente, e antes do primeiro uso o aplicativo pede que
-você confirme o que segue. A cada requisição, o servidor:
-
-- repassa o prompt ao modelo (Llama 3.3 70B da Meta, executado pela Cloudflare)
-  e devolve a resposta;
-- não guarda cópia do prompt nem da resposta e não grava nenhum dos dois em
-  log;
-- soma um a uma contagem diária de requisições, que é uma data e um número, sem
-  nada sobre quem perguntou ou o que foi perguntado;
-- usa o seu endereço de rede para uma contagem que dura cerca de um minuto, a
-  fim de limitar rajadas. O endereço não é armazenado.
-
-A Cloudflare afirma que não usa esse conteúdo para treinar modelos de IA e que
-não mantém prompts nem respostas depois de atendida a requisição (veja a página
-de privacidade do Workers AI,
-developers.cloudflare.com/workers-ai/platform/privacy). Você não tem um acordo
-próprio com a Cloudflare para esta opção; portanto, **não a use para
-informações confidenciais, regulamentadas ou pessoais**. Para isso, use uma
-opção no dispositivo ou o seu próprio provedor.
-
-O operador do site pode desativar esta opção para visitantes do Espaço
-Econômico Europeu, do Reino Unido e da Suíça. Onde ela está desativada, o
-aplicativo avisa, e todas as outras opções continuam funcionando.
+**Nenhum prompt de IA passa pelo servidor deste site.** O site não oferece
+nenhum serviço de IA próprio; portanto, nunca recebe um prompt nem uma
+resposta.
 
 ### Downloads de modelos no dispositivo (opcional)
 
@@ -152,11 +129,9 @@ site trata apenas isto:
 
 - **Seu endereço de rede e o tipo de navegador**, para entregar o aplicativo. O
   site não guarda nenhum dos dois.
-- **Seu endereço de rede, quando você usa a IA gratuita ou as ferramentas
-  remotas**, para limitar rajadas. Ele é contado por cerca de um minuto e
-  depois descartado.
-- **O texto de um prompt enviado pela opção gratuita da Cloudflare**, para
-  devolver uma resposta. Ele não é guardado.
+- **Seu endereço de rede, quando um assistente que você conectou usa as
+  ferramentas remotas**, para limitar rajadas. Ele é contado por cerca de um
+  minuto e depois descartado.
 - **Um e-mail que você decida enviar ao endereço de suporte**, para responder a
   você. Ele é guardado apenas enquanto a conversa precisar.
 
@@ -164,11 +139,10 @@ Segundo o Regulamento Geral sobre a Proteção de Dados (RGPD) da UE e do Reino
 Unido, a base legal de tudo isso é o interesse legítimo do operador em prestar
 um serviço que você pediu e mantê-lo disponível (artigo 6(1)(f)).
 
-A Cloudflare, Inc. hospeda o site e executa o modelo da IA gratuita, como
-subcontratante, nos termos do seu aditivo de tratamento de dados. Ninguém mais
-recebe esses dados. Nenhum deles é vendido, compartilhado para publicidade ou
-usado para traçar o seu perfil, e nenhuma decisão sobre você é tomada por meios
-automatizados.
+A Cloudflare, Inc. hospeda o site, como subcontratante, nos termos do seu
+aditivo de tratamento de dados. Ninguém mais recebe esses dados. Nenhum deles é
+vendido, compartilhado para publicidade ou usado para traçar o seu perfil, e
+nenhuma decisão sobre você é tomada por meios automatizados.
 
 O operador do site e a Cloudflare estão nos Estados Unidos. A Cloudflare se
 apoia no Quadro de Privacidade de Dados UE–EUA, com as cláusulas contratuais
@@ -215,7 +189,7 @@ dispositivo. O aplicativo não os envia a lugar nenhum.
 - Escolha uma senha forte; ela é toda a fronteira de segurança.
 - Se seus cenários contêm informações regulamentadas, confidenciais ou
   pessoais, use IA no dispositivo ou nenhuma IA, e trate as exportações de
-  acordo. Não envie esse tipo de conteúdo pela opção gratuita da Cloudflare.
+  acordo.
 - Em máquinas compartilhadas, use o bloqueio automático (Configurações →
   Segurança) e bloqueie o cofre ao se afastar.
 

@@ -3,10 +3,8 @@
 QCR Workbench can optionally use AI models. Under the framing of the NIST AI
 RMF, ISO/IEC 42001, and the EU AI Act, this application is a **deployer** of
 third-party general-purpose models, not a provider: it ships no model and
-trains nothing, and the user chooses every model that is used. For most
-providers the user also supplies the credentials. The one exception is the
-hosted site's free option, where the site's operator makes a third-party model
-available without a key (principle 5).
+trains nothing, and the user chooses every model that is used: one that runs
+on their own device, or a provider they hold the credentials for.
 
 ## Principles (enforced in code, not just policy)
 
@@ -30,17 +28,14 @@ available without a key (principle 5).
 5. **Privacy by architecture.** With the user's own key, AI calls go directly
    from the browser to the user's chosen provider — no proxy, no middleman, no
    logging layer. Fully local options (WebLLM over WebGPU, Chrome built-in AI,
-   local Ollama) are first-class and keep all content on-device. One opt-in
-   exception exists on the hosted site: the free, keyless Cloudflare Workers AI
-   option sends the prompt through the site's own server to Cloudflare. That
-   server keeps no copy of the prompt or the answer and logs neither. The app
-   asks the user to confirm this before the option's first use, and the site's
-   operator can switch the option off for visitors in Europe. No prompt, to any
-   provider, carries the risk owner's name. See `DATA-PRIVACY.md`.
+   local Ollama) are first-class and keep all content on-device. No prompt
+   passes through this site's server: the site offers no AI service of its own.
+   No prompt, to any provider, carries the risk owner's name. See
+   `DATA-PRIVACY.md`.
 6. **No silent rerouting.** A provider the user picks is used or the call
    fails; the app never falls through to another one, so a prompt cannot go
    somewhere the user did not choose. On "Auto" the app uses the first provider
-   the user has set up, and it never chooses the free Cloudflare option.
+   the user has set up.
 7. **Auditability.** Each AI generation writes an `AuditEvent` (category `ai`)
    naming the provider, so a reviewer can reconstruct what was AI-assisted.
 
@@ -91,10 +86,5 @@ itself.
   authoritative. The same goes for what a connected assistant says about the
   figures the tools return.
 - **Provider exposure**: using a cloud provider sends scenario text to that
-  provider under the user's own agreement with them. The free Cloudflare option
-  has no such agreement: the text passes through the hosted site's server to
-  Cloudflare under the site operator's account. Regulated, confidential or
-  personal content should use the on-device options.
-- **Shared free service**: the free option has a daily allowance shared by
-  every visitor and can be busy or used up. No part of the analysis depends on
-  it.
+  provider under the user's own agreement with them. Regulated, confidential
+  or personal content should use the on-device options.

@@ -2,7 +2,7 @@
 
 > İngilizce orijinalin (`DATA-PRIVACY.md`) çevirisidir; bağlayıcı olan İngilizce sürümdür.
 
-Yürürlük tarihi: 2026-12-27.
+Yürürlük tarihi: 2026-12-28.
 
 QCR Workbench, **risk verilerinizin siz bir işlem yapmadan cihazınızdan
 ayrılamayacağı** şekilde tasarlanmıştır. Bu belge sitenin gizlilik
@@ -76,32 +76,10 @@ veya başka senaryolardan herhangi bir şeyi asla içermez.
 | Cihaz üstü: yerleşik WebLLM modeli veya Chrome yerleşik yapay zekâ | Hiçbir yere. Model tarayıcınızda çalışır. |
 | Yerel Ollama | Girdiğiniz adrese; normalde kendi bilgisayarınız |
 | Kendi anahtarınız: Anthropic, OpenAI, Google Gemini, Alibaba Qwen, Cerebras | Anahtarınızla kimliği doğrulanarak **doğrudan tarayıcınızdan o sağlayıcıya**. Bu sitenin sunucusu devreye girmez. |
-| Cloudflare Workers AI (ücretsiz, anahtarsız; yalnızca barındırılan sitede) | Bu sitenin sunucusuna; sunucu onu Cloudflare'in yapay zekâ hizmetine iletir ve yanıtı geri verir |
 
-**Ücretsiz Cloudflare seçeneği, bu sitenin sunucusundan geçen tek yapay zekâ
-yoludur.** Yalnızca onu etkin sağlayıcı olarak seçtiğinizde kullanılır; asla
-otomatik olarak kullanılmaz ve ilk kullanımdan önce uygulama sizden
-aşağıdakileri onaylamanızı ister. Her istekte sunucu:
-
-- istemi modele iletir (Meta'nın Llama 3.3 70B modeli, Cloudflare tarafından
-  çalıştırılır) ve yanıtı geri verir;
-- istemin veya yanıtın kopyasını tutmaz ve ikisini de bir günlüğe yazmaz;
-- günlük istek sayacına bir ekler; bu sayaç bir tarih ve bir sayıdan ibarettir,
-  kimin sorduğuna veya ne sorulduğuna dair hiçbir şey içermez;
-- ağ adresinizi, art arda gelen istekleri sınırlamak için yaklaşık bir dakika
-  süren bir sayımda kullanır. Adres saklanmaz.
-
-Cloudflare, bu içeriği yapay zekâ modellerini eğitmek için kullanmadığını ve
-istek karşılandıktan sonra istemleri veya yanıtları saklamadığını belirtir
-(Workers AI gizlilik sayfasına bakın,
-developers.cloudflare.com/workers-ai/platform/privacy). Bu seçenek için
-Cloudflare ile kendinize ait bir sözleşmeniz yoktur; bu nedenle **onu gizli,
-düzenlemeye tabi veya kişisel bilgiler için kullanmayın**. Bunun için cihaz
-üstü bir seçeneği veya kendi sağlayıcınızı kullanın.
-
-Siteyi işleten kişi bu seçeneği Avrupa Ekonomik Alanı, Birleşik Krallık ve
-İsviçre'deki ziyaretçiler için kapatabilir. Kapalı olduğu yerde uygulama bunu
-bildirir ve diğer tüm seçenekler çalışmaya devam eder.
+**Hiçbir yapay zekâ istemi bu sitenin sunucusundan geçmez.** Sitenin kendine
+ait bir yapay zekâ hizmeti yoktur; dolayısıyla hiçbir zaman bir istem veya
+yanıt almaz.
 
 ### Cihaz üstü model indirmeleri (isteğe bağlı)
 
@@ -149,11 +127,9 @@ yalnızca şunları işler:
 
 - **Ağ adresiniz ve tarayıcı türünüz**, uygulamayı size ulaştırmak için. Site
   ikisini de saklamaz.
-- **Ücretsiz yapay zekâyı veya uzak araçları kullandığınızda ağ adresiniz**,
-  art arda gelen istekleri sınırlamak için. Yaklaşık bir dakika boyunca sayılır
-  ve sonra bırakılır.
-- **Ücretsiz Cloudflare seçeneği üzerinden gönderilen bir istemin metni**, bir
-  yanıt döndürmek için. Saklanmaz.
+- **Bağladığınız bir asistan uzak araçları kullandığında ağ adresiniz**, art
+  arda gelen istekleri sınırlamak için. Yaklaşık bir dakika boyunca sayılır ve
+  sonra bırakılır.
 - **Destek adresine göndermeyi seçtiğiniz bir e-posta**, size yanıt vermek
   için. Yalnızca yazışma gerektirdiği sürece saklanır.
 
@@ -161,10 +137,10 @@ AB ve Birleşik Krallık Genel Veri Koruma Tüzüğü (GDPR) uyarınca bunların
 tümünün hukuki dayanağı, işletenin, istediğiniz bir hizmeti sunma ve onu
 erişilebilir tutma konusundaki meşru menfaatidir (Madde 6(1)(f)).
 
-Cloudflare, Inc. siteyi barındırır ve ücretsiz yapay zekâ modelini, veri işleme
-ek sözleşmesi kapsamında veri işleyen olarak çalıştırır. Bu verileri başka hiç
-kimse almaz. Hiçbiri satılmaz, reklam amacıyla paylaşılmaz veya profilinizi
-çıkarmak için kullanılmaz; hakkınızda otomatik yollarla hiçbir karar verilmez.
+Cloudflare, Inc. siteyi, veri işleme ek sözleşmesi kapsamında veri işleyen
+olarak barındırır. Bu verileri başka hiç kimse almaz. Hiçbiri satılmaz, reklam
+amacıyla paylaşılmaz veya profilinizi çıkarmak için kullanılmaz; hakkınızda
+otomatik yollarla hiçbir karar verilmez.
 
 İşleten ve Cloudflare, Amerika Birleşik Devletleri'ndedir. Cloudflare, AB–ABD
 Veri Gizliliği Çerçevesi'ne dayanır; yedek olarak standart sözleşme maddeleri
@@ -210,8 +186,7 @@ dosyalardır. Uygulama bunları hiçbir yere yüklemez.
 - Güçlü bir parola seçin; güvenlik sınırının tamamı odur.
 - Senaryolarınız düzenlemeye tabi, gizli veya kişisel bilgiler içeriyorsa,
   cihaz üstü yapay zekâyı kullanın ya da hiç yapay zekâ kullanmayın ve dışa
-  aktarmaları buna göre ele alın. Bu tür içeriği ücretsiz Cloudflare seçeneği
-  üzerinden göndermeyin.
+  aktarmaları buna göre ele alın.
 - Ortak kullanılan makinelerde otomatik kilidi kullanın (Ayarlar → Güvenlik)
   ve başından ayrılırken kasayı kilitleyin.
 

@@ -6,10 +6,8 @@ Die QCR Workbench kann optional KI-Modelle nutzen. Im Rahmen des NIST AI RMF,
 der ISO/IEC 42001 und des EU AI Act ist diese Anwendung ein **Betreiber
 (Deployer)** von General-Purpose-Modellen Dritter, kein Anbieter: Sie liefert
 kein Modell aus und trainiert nichts, und der Benutzer wählt jedes verwendete
-Modell selbst aus. Bei den meisten Anbietern hinterlegt der Benutzer auch die
-Zugangsdaten. Die einzige Ausnahme ist die kostenlose Option der gehosteten
-Website, bei der der Betreiber der Website ein Modell eines Dritten ohne
-Schlüssel bereitstellt (Grundsatz 5).
+Modell selbst aus: eines, das auf seinem eigenen Gerät läuft, oder einen
+Anbieter, für den er die Zugangsdaten besitzt.
 
 ## Grundsätze (im Code durchgesetzt, nicht nur als Richtlinie)
 
@@ -41,21 +39,14 @@ Schlüssel bereitstellt (Grundsatz 5).
    — kein Proxy, kein Mittelsmann, keine Protokollierungsschicht. Vollständig
    lokale Optionen (WebLLM über WebGPU, in Chrome integrierte KI, lokales
    Ollama) sind gleichwertig unterstützt und halten alle Inhalte auf dem
-   Gerät. Auf der gehosteten Website gibt es eine Ausnahme, die ausdrücklich
-   gewählt werden muss: Die kostenlose, schlüssellose Option Cloudflare Workers
-   AI sendet den Prompt über den eigenen Server der Website an Cloudflare.
-   Dieser Server behält keine Kopie des Prompts oder der Antwort und
-   protokolliert keines von beiden. Die App bittet den Benutzer, dies vor der
-   ersten Verwendung der Option zu bestätigen, und der Betreiber der Website
-   kann die Option für Besucher aus Europa abschalten. Kein Prompt, an keinen
-   Anbieter, enthält den Namen des Risikoverantwortlichen. Siehe
-   `DATA-PRIVACY.md`.
+   Gerät. Kein Prompt läuft über den Server dieser Website: Die Website bietet
+   keinen eigenen KI-Dienst an. Kein Prompt, an keinen Anbieter, enthält den
+   Namen des Risikoverantwortlichen. Siehe `DATA-PRIVACY.md`.
 6. **Keine stille Umleitung.** Ein vom Benutzer gewählter Anbieter wird
    verwendet, oder der Aufruf schlägt fehl; die App weicht nie auf einen
    anderen aus, sodass ein Prompt nicht an einen Ort gelangen kann, den der
    Benutzer nicht gewählt hat. Bei „Auto“ verwendet die App den ersten
-   Anbieter, den der Benutzer eingerichtet hat, und wählt nie die kostenlose
-   Cloudflare-Option.
+   Anbieter, den der Benutzer eingerichtet hat.
 7. **Prüfbarkeit.** Jede KI-Generierung schreibt ein `AuditEvent` (Kategorie
    `ai`) mit dem Namen des Anbieters, sodass ein Prüfer rekonstruieren kann,
    was KI-gestützt war.
@@ -111,11 +102,5 @@ App verwendet; er muss also nie selbst eine Zahl schätzen.
   verbundener Assistent über die von den Tools gelieferten Zahlen sagt.
 - **Offenlegung gegenüber dem Anbieter**: Die Nutzung eines Cloud-Anbieters
   sendet Szenariotext an diesen Anbieter im Rahmen der eigenen Vereinbarung
-  des Benutzers mit ihm. Bei der kostenlosen Cloudflare-Option gibt es keine
-  solche Vereinbarung: Der Text läuft über den Server der gehosteten Website
-  zu Cloudflare, unter dem Konto des Betreibers der Website. Für regulierte,
-  vertrauliche oder personenbezogene Inhalte sollten die Optionen auf dem
-  Gerät verwendet werden.
-- **Geteilter kostenloser Dienst**: Die kostenlose Option hat ein
-  Tageskontingent, das sich alle Besucher teilen, und kann ausgelastet oder
-  aufgebraucht sein. Kein Teil der Analyse hängt davon ab.
+  des Benutzers mit ihm. Für regulierte, vertrauliche oder personenbezogene
+  Inhalte sollten die Optionen auf dem Gerät verwendet werden.

@@ -65,11 +65,7 @@ not affiliated with or endorsed by the FAIR Institute.
   generations, exports) is recorded per project.
 - **BYO-key AI, optional.** Anthropic / OpenAI / Gemini / Qwen / local Ollama /
   on-device WebLLM / Chrome built-in AI. Calls go browser → provider directly.
-  One exception, opt-in only: the keyless "Cloudflare Workers AI" provider
-  sends the prompt through this app's own Worker (`/api/ai`). It is used only
-  when explicitly selected as the active provider, never as an automatic
-  fallback. That route is shared by every visitor and has a daily allowance;
-  its limits are in `SECURITY.md`.
+  No prompt ever passes through this app's own server.
   AI never performs risk math. See `AI-GOVERNANCE.md`.
 - **7 languages** (en, es, de, fr, pt, tr, ru) with enforced key parity.
 - **Offline-capable PWA** with a strict CSP.

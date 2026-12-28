@@ -39,15 +39,13 @@ changed. The realistic cases:
 |---|---|
 | The support mailbox is compromised | Names, email addresses and messages of people who wrote in |
 | The Cloudflare account, or the deploy path, is compromised and a changed build is served | Whatever visitors type after that point, passphrases included. Nothing from before it. |
-| A change accidentally logs prompts or addresses | Prompt text or network addresses in Cloudflare's logs |
+| A change accidentally logs request content or addresses | Calculation inputs or network addresses in Cloudflare's logs |
 
 What to do, in order:
 
 1. **Contain.**
    - Changed build: roll the Worker back to the last good version, then change
      the Cloudflare credentials.
-   - Free AI suspected: set `AI_DAILY_LIMIT` to `"0"` and deploy. That switches
-     the route off.
    - Mailbox: change its password and end other sessions.
 2. **Write down** what happened, when it was noticed, what data and roughly how
    many people. Start this record immediately; it is required whatever comes

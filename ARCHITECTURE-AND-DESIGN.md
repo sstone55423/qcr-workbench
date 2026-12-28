@@ -29,8 +29,8 @@ It runs **entirely in the browser**. There is no account to create, nothing to
 install, and — critically — **no server that ever stores your risk data**. Your
 scenarios, estimates, and results are computed on your machine and stored
 encrypted on your machine. The hosted site serves the app's files and adds a
-few optional services (§4.3); the only one that ever sees scenario text is the
-free AI option, and only if you choose it.
+calculation service for AI assistants (§4.3); nothing you enter in the app is
+ever sent to it.
 
 ---
 
@@ -100,9 +100,8 @@ reporting may also run, and it carries no user content. Every byte of user
 content that ever leaves the device does so because the user clicked something.
 The complete, exhaustive list of possible egress paths lives in
 [`DATA-PRIVACY.md`](DATA-PRIVACY.md); in summary they are: optional cloud-AI
-calls (browser → the provider *you* configured, with *your* key, no proxy), the
-opt-in free AI on the hosted site (browser → this app's Worker → Cloudflare
-Workers AI, with nothing stored or logged), optional on-device model downloads,
+calls (browser → the provider *you* configured, with *your* key, no proxy),
+optional on-device model downloads,
 and the calculation tools an AI assistant can be connected to. Fonts are
 self-hosted. Nothing else.
 
@@ -204,9 +203,8 @@ AI is entirely optional and, when used, is boxed in (full detail in
 4. **Privacy by architecture.** With the user's own key, cloud calls go
    **browser → provider directly** — no proxy, no logging middleman. Fully
    on-device options (WebLLM over WebGPU, Chrome built-in AI, local Ollama)
-   keep all text on the machine. The one opt-in exception is the hosted site's
-   free Cloudflare option (§4.3), which passes the prompt through the app's
-   Worker; the Worker stores and logs neither the prompt nor the answer.
+   keep all text on the machine. No prompt passes through the app's own
+   server: the hosted site offers no AI service (§4.3).
 
 ### 4.3 The Cloudflare shell (the hosted deployment)
 
@@ -220,16 +218,16 @@ Worker** (`worker/index.js`, `wrangler.jsonc`) that:
 - exposes a **public, stateless `/mcp` endpoint** (Model Context Protocol) so
   the QCR domain math can be called as tools by external agents, and an in-page
   **WebMCP** bridge for in-browser agents,
-- offers an optional **free, keyless AI provider** (`/api/ai` → Cloudflare
-  Workers AI) alongside the bring-your-own-key providers,
-- uses a **D1 database for one thing**: a daily count of free-AI requests, a
-  date and a number — **by explicit choice, no user risk data is stored in
-  Cloudflare.**
+- has a **D1 database bound but dormant** — nothing reads or writes it; **by
+  explicit choice, no user risk data is stored in Cloudflare.**
+- offers **no AI service**. Until version 1.5 it relayed a free hosted model at
+  `/api/ai`. A relay puts user text on the server, which the Zero-Custody
+  pattern (`docs/whitepaper-zero-custody.md`) forbids, so it was removed.
 
 The important property is preserved: **the Cloudflare layer stores no user
 data.** The MCP endpoint is stateless (it computes and returns; it persists
-nothing), the free-AI route passes one prompt through and keeps neither it nor
-the answer, and the local-first vault remains the only home for scenarios and
+nothing) and receives only what an assistant's caller sends it, never anything
+from the app, and the local-first vault remains the only home for scenarios and
 estimates. Cloudflare is infrastructure for *serving and computing*, not a data
 custodian.
 

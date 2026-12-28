@@ -89,11 +89,20 @@ describe('the privacy document states what the code does', () => {
       cerebras: 'Cerebras',
       nano: 'Chrome built-in AI',
       webllm: 'WebLLM',
-      cloudflare: 'Cloudflare Workers AI',
     };
     for (const { id } of AI_PROVIDERS) {
       expect(NAMED_AS[id], `"${id}" is a new provider: say in DATA-PRIVACY.md where its prompts go, then add it here`).toBeTruthy();
       expect(privacy).toContain(NAMED_AS[id]);
     }
+  });
+
+  it('is right that no AI prompt goes through this site\'s server', () => {
+    // True only while the Worker has no AI route and no AI binding. A hosted
+    // model would need both, and would put user text on the server.
+    expect(privacy).toContain("No AI prompt goes through this site's server.");
+    expect(fs.existsSync(path.join(process.cwd(), 'worker', 'ai.js'))).toBe(false);
+    expect(read('worker/index.js')).not.toMatch(/env\.AI\b|\/api\/ai'\)/);
+    expect(read('wrangler.jsonc')).not.toMatch(/"ai"\s*:/);
+    expect(AI_PROVIDERS.map((p) => p.id)).not.toContain('cloudflare');
   });
 });

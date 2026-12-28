@@ -2,7 +2,7 @@
 
 > Traduction de l'original anglais (`DATA-PRIVACY.md`) ; la version anglaise fait foi.
 
-Date d'entrée en vigueur : 2026-12-27.
+Date d'entrée en vigueur : 2026-12-28.
 
 QCR Workbench est conçu pour que **vos données de risque ne puissent pas quitter
 votre appareil sans une action de votre part**. Ce document est la déclaration
@@ -81,35 +81,10 @@ journal d'audit ni quoi que ce soit provenant d'autres scénarios.
 | Sur l'appareil : le modèle WebLLM intégré ou l'IA intégrée de Chrome | Nulle part. Le modèle s'exécute dans votre navigateur. |
 | Ollama local | À l'adresse que vous avez saisie, normalement votre propre ordinateur |
 | Votre propre clé : Anthropic, OpenAI, Google Gemini, Alibaba Qwen, Cerebras | **Directement de votre navigateur à ce fournisseur**, authentifiée avec votre clé. Le serveur de ce site n'intervient pas. |
-| Cloudflare Workers AI (gratuit, sans clé ; site hébergé uniquement) | Au serveur de ce site, qui la transmet au service d'IA de Cloudflare et renvoie la réponse |
 
-**L'option gratuite de Cloudflare est le seul chemin IA qui passe par le
-serveur de ce site.** Elle n'est utilisée que si vous la sélectionnez comme
-fournisseur actif, jamais automatiquement, et avant sa première utilisation
-l'application vous demande de confirmer ce qui suit. Pour chaque requête, le
-serveur :
-
-- transmet l'invite au modèle (Llama 3.3 70B de Meta, exécuté par Cloudflare)
-  et renvoie la réponse ;
-- ne garde aucune copie de l'invite ni de la réponse et n'écrit ni l'une ni
-  l'autre dans un journal ;
-- ajoute un au compteur quotidien des requêtes, qui se résume à une date et un
-  nombre, sans rien sur qui a demandé ni sur ce qui a été demandé ;
-- utilise votre adresse réseau pour un compteur qui dure environ une minute,
-  afin de limiter les rafales. L'adresse n'est pas conservée.
-
-Cloudflare indique ne pas utiliser ce contenu pour entraîner des modèles d'IA
-et ne pas conserver les invites ni les réponses une fois la requête traitée
-(voir sa page de confidentialité de Workers AI,
-developers.cloudflare.com/workers-ai/platform/privacy). Vous n'avez aucun
-accord propre avec Cloudflare pour cette option : **ne l'utilisez donc pas pour
-des informations confidentielles, réglementées ou personnelles**. Utilisez pour
-cela une option sur l'appareil ou votre propre fournisseur.
-
-L'exploitant du site peut désactiver cette option pour les visiteurs de
-l'Espace économique européen, du Royaume-Uni et de la Suisse. Là où elle est
-désactivée, l'application le signale, et toutes les autres options continuent
-de fonctionner.
+**Aucune invite IA ne passe par le serveur de ce site.** Le site ne propose
+aucun service d'IA qui lui soit propre : il ne reçoit donc jamais d'invite ni
+de réponse.
 
 ### Téléchargements de modèles sur l'appareil (facultatif)
 
@@ -160,11 +135,9 @@ reçoit jamais. Le site ne traite que ceci :
 
 - **Votre adresse réseau et le type de votre navigateur**, pour fournir
   l'application. Le site ne conserve ni l'une ni l'autre.
-- **Votre adresse réseau, lorsque vous utilisez l'IA gratuite ou les outils
-  distants**, pour limiter les rafales. Elle est comptée pendant environ une
-  minute, puis abandonnée.
-- **Le texte d'une invite envoyée par l'option gratuite de Cloudflare**, pour
-  renvoyer une réponse. Il n'est pas conservé.
+- **Votre adresse réseau, lorsqu'un assistant que vous avez connecté utilise
+  les outils distants**, pour limiter les rafales. Elle est comptée pendant
+  environ une minute, puis abandonnée.
 - **Un e-mail que vous choisissez d'envoyer à l'adresse d'assistance**, pour
   vous répondre. Il n'est conservé que le temps nécessaire à l'échange.
 
@@ -173,11 +146,11 @@ Royaume-Uni, la base juridique de tout cela est l'intérêt légitime de
 l'exploitant à fournir un service que vous avez demandé et à le maintenir
 disponible (article 6(1)(f)).
 
-Cloudflare, Inc. héberge le site et exécute le modèle de l'IA gratuite, en
-tant que sous-traitant, conformément à son addendum de traitement des données.
-Personne d'autre ne reçoit ces données. Aucune n'est vendue, partagée à des
-fins publicitaires ni utilisée pour établir votre profil, et aucune décision
-vous concernant n'est prise par des moyens automatisés.
+Cloudflare, Inc. héberge le site en tant que sous-traitant, conformément à son
+addendum de traitement des données. Personne d'autre ne reçoit ces données.
+Aucune n'est vendue, partagée à des fins publicitaires ni utilisée pour établir
+votre profil, et aucune décision vous concernant n'est prise par des moyens
+automatisés.
 
 L'exploitant et Cloudflare se trouvent aux États-Unis. Cloudflare s'appuie sur
 le cadre de protection des données UE–États-Unis, avec les clauses
@@ -230,8 +203,7 @@ part.
   frontière de sécurité.
 - Si vos scénarios contiennent des informations réglementées, confidentielles
   ou personnelles, utilisez l'IA sur l'appareil ou aucune IA, et gérez les
-  exports en conséquence. N'envoyez pas ce type de contenu par l'option
-  gratuite de Cloudflare.
+  exports en conséquence.
 - Sur les machines partagées, utilisez le verrouillage automatique
   (Paramètres → Sécurité) et verrouillez le coffre lorsque vous vous absentez.
 

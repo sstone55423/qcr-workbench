@@ -1,6 +1,6 @@
 # Data Privacy
 
-Effective date: 2026-12-27.
+Effective date: 2026-12-28.
 
 QCR Workbench is designed so that **your risk data cannot leave your device
 without an action you take**. This document is the site's privacy statement:
@@ -72,31 +72,9 @@ your API keys, your audit trail or anything from other scenarios.
 | On-device: the built-in WebLLM model, or Chrome built-in AI | Nowhere. The model runs in your browser. |
 | Local Ollama | To the address you entered, normally your own computer |
 | Your own key: Anthropic, OpenAI, Google Gemini, Alibaba Qwen, Cerebras | **Directly from your browser to that provider**, authenticated with your key. This site's server is not involved. |
-| Cloudflare Workers AI (free, no key; hosted site only) | To this site's server, which passes it to Cloudflare's AI service and hands back the answer |
 
-**The free Cloudflare option is the only AI path that goes through this site's
-server.** It is used only when you select it as the active provider, never
-automatically, and the app asks you to confirm what follows before its first
-use. For each request the server:
-
-- passes the prompt to the model (Meta's Llama 3.3 70B, run by Cloudflare) and
-  returns the answer;
-- keeps no copy of the prompt or the answer and writes neither to a log;
-- adds one to a daily count of requests, which is a date and a number and
-  nothing about who asked or what was asked;
-- uses your network address for a count that lasts about a minute, to limit
-  bursts. The address is not stored.
-
-Cloudflare states that it does not use this content to train AI models and does
-not keep prompts or answers once a request has been served (see its Workers AI
-privacy page, developers.cloudflare.com/workers-ai/platform/privacy). You have
-no agreement of your own with Cloudflare for this option, so **do not use it
-for confidential, regulated or personal information**. Use an on-device option
-or your own provider for that.
-
-The site's operator can switch this option off for visitors in the European
-Economic Area, the United Kingdom and Switzerland. Where it is off, the app
-says so, and every other option still works.
+**No AI prompt goes through this site's server.** The site offers no AI
+service of its own, so it never receives a prompt or an answer.
 
 ### On-device model downloads (optional)
 
@@ -140,10 +118,8 @@ site handles only this:
 
 - **Your network address and browser type**, to deliver the app. The site
   keeps neither.
-- **Your network address, when you use the free AI or the remote tools**, to
-  limit bursts. It is counted for about a minute and then dropped.
-- **The text of a prompt sent through the free Cloudflare option**, to return
-  an answer. It is not kept.
+- **Your network address, when an assistant you connected uses the remote
+  tools**, to limit bursts. It is counted for about a minute and then dropped.
 - **An email you choose to send to the support address**, to answer you. It is
   kept only as long as the exchange needs.
 
@@ -151,8 +127,8 @@ Under the EU and UK General Data Protection Regulation (GDPR), the legal basis
 for all of this is the operator's legitimate interest in providing a service
 you asked for and keeping it available (Article 6(1)(f)).
 
-Cloudflare, Inc. hosts the site and runs the free AI model, as a processor
-under its data processing addendum. No one else receives this data. None of it
+Cloudflare, Inc. hosts the site, as a processor under its data processing
+addendum. No one else receives this data. None of it
 is sold, shared for advertising or used to profile you, and no decision about
 you is made by automated means.
 
@@ -198,8 +174,7 @@ app uploads them nowhere.
 
 - Choose a strong passphrase; it is the entire security boundary.
 - If your scenarios contain regulated, confidential or personal information,
-  use on-device AI or no AI, and handle exports accordingly. Do not send such
-  content through the free Cloudflare option.
+  use on-device AI or no AI, and handle exports accordingly.
 - On shared machines, use the auto-lock (Settings → Security) and lock the
   vault when stepping away.
 

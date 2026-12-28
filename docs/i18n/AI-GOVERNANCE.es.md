@@ -6,10 +6,8 @@ QCR Workbench puede usar modelos de IA de forma opcional. Bajo el encuadre del
 NIST AI RMF, la ISO/IEC 42001 y el EU AI Act, esta aplicación es un
 **implementador** («deployer») de modelos de propósito general de terceros, no
 un proveedor: no incluye ningún modelo y no entrena nada, y el usuario elige
-cada modelo que se usa. Con la mayoría de los proveedores, el usuario aporta
-además las credenciales. La única excepción es la opción gratuita del sitio
-alojado, en la que quien opera el sitio pone a disposición un modelo de
-terceros sin clave (principio 5).
+cada modelo que se usa: uno que se ejecuta en su propio dispositivo o un
+proveedor del que tiene las credenciales.
 
 ## Principios (aplicados en el código, no solo como política)
 
@@ -39,19 +37,13 @@ terceros sin clave (principio 5).
    el usuario — sin proxy, sin intermediarios, sin capa de registro. Las
    opciones totalmente locales (WebLLM sobre WebGPU, la IA integrada de Chrome,
    Ollama local) son de primera clase y mantienen todo el contenido en el
-   dispositivo. En el sitio alojado existe una excepción que hay que elegir
-   expresamente: la opción gratuita y sin clave de Cloudflare Workers AI envía
-   el prompt a Cloudflare a través del servidor del propio sitio. Ese servidor
-   no guarda copia del prompt ni de la respuesta y no registra ninguno de los
-   dos. La app pide al usuario que lo confirme antes del primer uso de la
-   opción, y quien opera el sitio puede desactivarla para los visitantes de
-   Europa. Ningún prompt, a ningún proveedor, lleva el nombre del responsable
-   del riesgo. Consulta `DATA-PRIVACY.md`.
+   dispositivo. Ningún prompt pasa por el servidor de este sitio: el sitio no
+   ofrece ningún servicio de IA propio. Ningún prompt, a ningún proveedor,
+   lleva el nombre del responsable del riesgo. Consulta `DATA-PRIVACY.md`.
 6. **Sin desvíos silenciosos.** El proveedor que el usuario elige se usa o la
    llamada falla; la app nunca recurre a otro, de modo que un prompt no puede
    ir a un lugar que el usuario no eligió. En «Auto», la app usa el primer
-   proveedor que el usuario haya configurado, y nunca elige la opción gratuita
-   de Cloudflare.
+   proveedor que el usuario haya configurado.
 7. **Auditabilidad.** Cada generación de IA escribe un `AuditEvent` (categoría
    `ai`) que nombra al proveedor, de modo que un revisor pueda reconstruir qué
    partes tuvieron asistencia de IA.
@@ -105,11 +97,6 @@ tiene que estimar un número por su cuenta.
   del informe siguen siendo los autoritativos. Lo mismo vale para lo que un
   asistente conectado diga sobre las cifras que devuelven las herramientas.
 - **Exposición al proveedor**: usar un proveedor en la nube envía el texto del
-  escenario a ese proveedor bajo el acuerdo propio del usuario con él. La
-  opción gratuita de Cloudflare no tiene tal acuerdo: el texto pasa por el
-  servidor del sitio alojado hasta Cloudflare, bajo la cuenta de quien opera el
-  sitio. El contenido regulado, confidencial o personal debería usar las
-  opciones en el dispositivo.
-- **Servicio gratuito compartido**: la opción gratuita tiene una cuota diaria
-  compartida por todos los visitantes y puede estar ocupada o agotada. Ninguna
-  parte del análisis depende de ella.
+  escenario a ese proveedor bajo el acuerdo propio del usuario con él. El
+  contenido regulado, confidencial o personal debería usar las opciones en el
+  dispositivo.
