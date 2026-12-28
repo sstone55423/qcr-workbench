@@ -48,19 +48,19 @@ Positioned against this prior art, Zero-Custody claims no new cryptography, no n
 
 ## 3. The Zero-Custody pattern
 
-**Definition (one sentence):** A Zero-Custody application computes entirely on the client over pure domain functions, stores its data only in a zero-knowledge, passphrase-encrypted local store, and is served from an edge that holds no user data and runs at most a stateless API reusing the same domain code — so that no server ever receives, computes on, or retains user content, and any AI is on-device or keyed by the user directly to the provider.
+**Definition (one sentence):** A Zero-Custody application computes entirely on the client over pure domain functions, stores its data only in a zero-knowledge, passphrase-encrypted local store, and is served from an edge that holds no user data and runs at most a stateless API reusing the same domain code — so that the application never sends user content to a server, no server ever retains any, and any AI is on-device or keyed by the user directly to the provider.
 
 ### 3.1 The five defining properties
 
-1. **100% client-side computation.** All domain logic is implemented as pure functions that run in the browser. The server never computes on user data; a total server outage changes no analytical result. Purity is load-bearing: because the functions are deterministic and stateless, they can be executed identically in the page and in an edge function (property 4) and are trivially testable.
+1. **100% client-side computation.** All domain logic is implemented as pure functions that run in the browser. The application never asks a server to compute; a total server outage changes no analytical result. Purity is load-bearing: because the functions are deterministic and stateless, they can be executed identically in the page and in an edge function (property 4) and are trivially testable.
 
-2. **Zero-knowledge local storage.** User records are encrypted in the browser under a key derived from the user's passphrase and never persisted; the key exists only in memory while the store is unlocked. The storage medium (here, IndexedDB) holds ciphertext only. A party with full read access to the device's storage, but not the passphrase, learns nothing.
+2. **Zero-knowledge local storage.** User records are encrypted in the browser under a key derived from the user's passphrase and never persisted; the key exists only in memory while the store is unlocked. The storage medium (here, IndexedDB) holds ciphertext only. A party with full read access to the device's storage, but not the passphrase, learns nothing about the user's records.
 
 3. **Zero data custody by any server.** No backend holds user data. The edge serves static assets and, optionally, a stateless API that computes-and-returns without persisting. There is no user table, no document store of user content, no per-user server state to breach or to subpoena.
 
-4. **Edge-served static SPA plus a thin, domain-reusing Worker.** The application ships as a static single-page app served from the edge. A thin Worker on the same origin may expose a machine-callable API — here, a Model Context Protocol (MCP) endpoint — that **reuses the exact same pure domain code** the browser runs. Humans and autonomous agents therefore hit byte-identical logic, and the machine API inherits the front end's correctness guarantees for free.
+4. **Edge-served static SPA plus a thin, domain-reusing Worker.** The application ships as a static single-page app served from the edge. A thin Worker on the same origin may expose a machine-callable API — here, a Model Context Protocol (MCP) endpoint — that **reuses the exact same pure domain code** the browser runs. Humans and autonomous agents therefore hit byte-identical logic, and the machine API inherits the front end's correctness guarantees for free. The API computes only on what its caller chooses to send, and keeps nothing; the application itself never calls it.
 
-5. **On-device / bring-your-own-key AI as first-class.** AI assistance, when present, runs on-device (WebLLM over WebGPU, Chrome built-in AI, local Ollama) or is called browser-to-provider-directly with the user's own key — never proxied through a vendor server. AI is strictly forbidden from computing numbers; every figure comes from the deterministic domain functions, and AI is confined to prose around figures it is handed.
+5. **On-device / bring-your-own-key AI as first-class.** AI assistance, when present, runs on-device (WebLLM over WebGPU, Chrome built-in AI, local Ollama) or is called browser-to-provider-directly with the user's own key — never proxied through a vendor server. AI is strictly forbidden from computing results; every result comes from the deterministic domain functions. AI writes prose around figures it is handed, and where it drafts an input, such as a candidate control's cost and effect, the draft counts only after a person has reviewed and saved it.
 
 All five hold together, or the pattern is not Zero-Custody. Drop (1) and the server computes on plaintext. Drop (2) and local data leaks at rest. Drop (3) and custody returns. Drop the reuse in (4) and the machine API becomes a second, drifting implementation. Relax (5) and user content flows through a proxy.
 
@@ -79,16 +79,16 @@ QCR Workbench is a local-first, single-user workbench for quantitative cyber-ris
 ### 4.1 Layered data-flow (text diagram)
 
 ```
-                        ┌─────────────────────────────────────────┐
+                        ┌──────────────────────────────────────────┐
                         │            THE USER'S BROWSER            │
                         │                                          │
-  passphrase ───► [ Vault gate ] ──derive key (in memory only)──┐ │
+  passphrase ───► [ Vault gate ] ──derive key (in memory only)───┐ │
                         │                                        │ │
-   ┌────────────────────┼────────────────────┐                  │ │
+   ┌────────────────────┼─────────────────────┐                  │ │
    │  Pure domain math  │  UI (thin pages +   │                  │ │
    │  src/lib/qcr/*     │  feature components)│                  │ │
    │  (deterministic)   │                     │                  ▼ │
-   └─────────┬──────────┴─────────┬───────────┘        ┌───────────────┐
+   └─────────┬──────────┴─────────┬───────────┘         ┌───────────────┐
              │ compute            │ render              │ Encrypted     │
              │                    │                     │ store         │
              ▼                    ▼                     │ (IndexedDB,   │
@@ -98,19 +98,19 @@ QCR Workbench is a local-first, single-user workbench for quantitative cyber-ris
       • browser ──BYO key──► AI provider (no proxy)
       • browser ──────────► on-device model weights CDN (once)
    (UI fonts are self-hosted in the bundle — no third-party asset fetch)
-                        └─────────────────────────────────────────┘
+                        └──────────────────────────────────────────┘
                                           │
                  static assets  ▲         │  /mcp  (stateless JSON-RPC)
                                 │         ▼
-                        ┌─────────────────────────────────────────┐
-                        │        EDGE (Cloudflare Worker)          │
+                        ┌──────────────────────────────────────────┐
+                        │         EDGE (Cloudflare Worker)         │
                         │  • serves the built SPA (Static Assets)  │
-                        │  • /mcp reuses THE SAME src/lib/qcr math  │
+                        │  • /mcp reuses THE SAME src/lib/qcr math │
                         │  • holds NO user data (D1 dormant)       │
-                        └─────────────────────────────────────────┘
+                        └──────────────────────────────────────────┘
 ```
 
-The vertical boundary matters: everything above the edge box runs on the user's machine; the edge below serves and (statelessly) computes, but never stores or receives risk data.
+The vertical boundary matters: everything above the edge box runs on the user's machine; the edge below serves and (statelessly) computes, but never stores risk data and receives none from the application.
 
 ### 4.2 The zero-knowledge vault (property 2)
 
@@ -121,19 +121,19 @@ The vault is implemented in `src/lib/localdb/crypto.js` and `src/lib/localdb/sto
 - **Key lifetime:** the derived key is held in a module-level variable and **never persisted**. `lockVault()` sets it to `null` and clears the decrypted-record cache; a manual lock, the configurable auto-lock timer, and a full page reload all discard it. Consequently, a page reload re-locks the vault by design.
 - **Unlock verification:** the vault stores a small encrypted check-token; `unlockVault()` derives a candidate key from the entered passphrase and the stored salt, attempts to decrypt the token, and accepts the passphrase only if it matches — so a wrong passphrase fails cleanly without a plaintext oracle.
 - **Multi-store isolation:** each workspace ("library") is a *separate* encrypted IndexedDB database with its own salt and passphrase; a non-secret registry in `localStorage` lists their display names for the lock-screen picker and holds **no passphrases and no risk data**.
-- **Secrets stay in the vault:** optional AI-provider API keys live in the encrypted `AppSettings` record inside the vault, never in `localStorage` or plaintext. Only genuinely non-secret material (theme, language, auto-lock minutes, the store registry, and an opt-in lock-screen email) lives unencrypted, because it must be readable before the vault unlocks.
+- **Secrets stay in the vault:** optional AI-provider API keys live in the encrypted `AppSettings` record inside the vault, never in `localStorage` or plaintext. Only genuinely non-secret material (theme, auto-lock minutes and similar interface state, the store registry, and an opt-in lock-screen email) lives unencrypted, because it must be readable before the vault unlocks.
 
 `createVault()` refuses to overwrite an existing vault, preventing a second browser tab from replacing the salt and orphaning every existing record — a data-integrity guard rather than a confidentiality one.
 
 ### 4.3 The pure domain-math layer (property 1)
 
-All risk math lives in `src/lib/qcr/` as pure functions: FAIR decomposition and deterministic expected loss (`fair.js`), modified-PERT sampling and seeded Monte Carlo simulation with exceedance curves (`simulation.js`), treatment economics and budget optimization (`treatments.js`), tornado sensitivity (`sensitivity.js`), and calibration (`calibration.js`). Determinism is enforced and tested: the Monte Carlo simulation is seeded and reproducible, so an instructor's reference figures reproduce exactly on every machine (for the documented `ransomware` sample: deterministic ALE **$611,274**; simulated mean at 20,000 iterations, seed 42, ≈ **$802k**; a default treatment yielding residual **$276,000**, net benefit **$185,275**, return on control **124%**). The raw simulation loss array is never persisted — only the summary, histogram bins, and exceedance points — because it is recomputable from the seed; treatment results are never stored at all but recomputed from the current model at render, so they can never disagree with the estimates. These invariants are what make the same code safe to run on the edge.
+All risk math lives in `src/lib/qcr/` as pure functions: FAIR decomposition and deterministic expected loss (`fair.js`), modified-PERT sampling and seeded Monte Carlo simulation with exceedance curves (`simulation.js`), treatment economics and budget optimization (`treatments.js`), tornado sensitivity (`sensitivity.js`), and calibration (`calibration.js`). Determinism is enforced and tested: the Monte Carlo simulation is seeded and reproducible, so an instructor's reference figures reproduce exactly on every machine (for the documented `ransomware` sample: deterministic ALE **$611,274**; simulated mean at 20,000 iterations, seed 42, **$607,907**, which agrees with the deterministic figure to within sampling error; a reference treatment costing $150,000 yielding residual **$276,000**, net benefit **$185,275**, return on control **124%**). The raw simulation loss array is never persisted — only the summary, histogram bins, and exceedance points — because it is recomputable from the seed; treatment results are never stored at all but recomputed from the current model at render, so they can never disagree with the estimates. These invariants are what make the same code safe to run on the edge.
 
 ### 4.4 The edge shell that reuses domain code (property 4)
 
 The deployment wraps the static SPA in a single Cloudflare Worker (`worker/index.js`, configured by `wrangler.jsonc`). The Worker serves the built app via Static Assets with single-page-application fallback, redirects `www` to the apex so there is one canonical origin, and exposes a **public, stateless MCP endpoint** at `/mcp` (`worker/mcp.js`). The decisive detail is in `wrangler.jsonc`: the alias `"@": "./src"` lets the Worker bundle import the SPA's own modules, and the MCP tool registry (`src/lib/mcp/tools.js`) is explicitly "the single source of truth shared by the remote MCP server and the in-page WebMCP provider," wrapping the *same* `src/lib/qcr` functions. An external agent calling `tools/call` over JSON-RPC therefore executes byte-identical math to what the human sees in the browser. This is also, as the code comments note, the strong form of the AI-governance rule "AI never computes numbers": an agent obtains real, audited figures by *calling* the trusted math rather than guessing it.
 
-Crucially, the Worker holds no user data. A D1 database is wired in configuration but **dormant by explicit choice** — the reference deployment persists no risk data server-side; the `/mcp` endpoint computes and returns, persisting nothing. An optional `/api/ai` route offers a free, keyless AI provider via Workers AI, but even there governance is unchanged: the prompt arrives with the figures already computed, and the model only writes prose around them.
+Crucially, the Worker holds no user data. A D1 database is wired in configuration but **dormant by explicit choice** — the reference deployment persists no risk data server-side; the `/mcp` endpoint computes and returns, persisting nothing. The Worker also offers no AI service, and that is a decision the pattern forced. An earlier version of the deployment relayed a free, keyless hosted model through the Worker. The relay stored and logged nothing, but it received user text, which is exactly what property 5 forbids, and it was removed. A hosted model cannot be offered without such a relay, because the model runs under the operator's credentials and a browser must never hold them; under this pattern the free path to AI is on-device inference.
 
 ### 4.5 AI governance (property 5)
 
