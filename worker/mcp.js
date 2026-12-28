@@ -16,7 +16,7 @@
 import { QCR_TOOLS, toolByName, REMOTE_MAX_ITERATIONS } from '@/lib/mcp/tools';
 import { readJson, withinRateLimit } from './http.js';
 
-const SERVER_INFO = { name: 'qcr-workbench', version: '2.1.0' };
+const SERVER_INFO = { name: 'qcr-workbench', version: '2.2.0' };
 const DEFAULT_PROTOCOL = '2025-06-18';
 
 // The largest legitimate call (optimize_controls with 16 treatments) is a few KB.

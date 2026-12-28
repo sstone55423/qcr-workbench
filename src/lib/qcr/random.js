@@ -16,7 +16,8 @@ function mulberry32(seed) {
 }
 
 // Lanczos approximation of log(Gamma(x)), needed by the large-lambda
-// Poisson sampler. Accurate to ~1e-13 for x > 0.
+// Poisson sampler and by the Beta distribution function in beta.js. Accurate
+// to ~1e-13 for x > 0.
 const LANCZOS_G = 7;
 const LANCZOS_C = [
   0.99999999999980993, 676.5203681218851, -1259.1392167224028,
@@ -24,7 +25,7 @@ const LANCZOS_C = [
   -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7,
 ];
 
-function logGamma(x) {
+export function logGamma(x) {
   if (x < 0.5) {
     // Reflection formula
     return Math.log(Math.PI / Math.sin(Math.PI * x)) - logGamma(1 - x);

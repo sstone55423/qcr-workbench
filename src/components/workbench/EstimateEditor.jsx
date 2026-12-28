@@ -1,40 +1,71 @@
 import React, { useState } from 'react';
 import { useI18n } from '@/lib/I18nContext';
-import { ciToEstimate } from '@/lib/qcr/calibration';
+import { calibrateEstimate, calibrationProblem } from '@/lib/qcr/calibration';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import InfoTip from '@/components/InfoTip';
 import { Target } from 'lucide-react';
 
+// Why an interval could not be used → the message that says so.
+const PROBLEM_KEYS = {
+  bounds: 'assumptions.ciError',
+  upperBound: 'assumptions.probabilityError',
+  mostLikely: 'assumptions.ciModeError',
+};
+
 // Three number inputs (min / most likely / max) for one FAIR factor —
 // the React equivalent of v0's edit_estimate helper — plus a calibrated-
-// estimator entry mode: a 90% confidence interval that fills the three
-// points so the distribution's 5th–95th percentile range matches.
+// estimator entry mode: a 90% range, optionally with the analyst's own most
+// likely value, that fills the three points so the estimate's 5th–95th
+// percentile range matches (see lib/qcr/calibration.js). When it cannot match,
+// or when a most likely value had to be chosen for the analyst, a note under
+// the fields says what was done; editing a field dismisses it.
 // `probability` marks a factor bounded above by 1 (vulnerability, secondary-
 // loss probability).
 export default function EstimateEditor({ labelKey, helpKey, estimate, onChange, probability = false }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const [ciOpen, setCiOpen] = useState(false);
   const [ciLower, setCiLower] = useState('');
+  const [ciMost, setCiMost] = useState('');
   const [ciUpper, setCiUpper] = useState('');
   const [ciError, setCiError] = useState(null); // i18n key of the message, or null
+  const [ciNote, setCiNote] = useState(null); // { key, vars, caution } after a fill, or null
 
   const set = (field) => (e) => {
     const value = e.target.value === '' ? '' : Number(e.target.value);
+    setCiNote(null);
     onChange({ ...estimate, [field]: value });
   };
 
   const applyCi = () => {
     // An empty field is not zero — Number('') would silently read it as 0.
-    const lower = ciLower === '' ? NaN : Number(ciLower);
-    const upper = ciUpper === '' ? NaN : Number(ciUpper);
-    const filled = ciToEstimate(lower, upper, probability ? 1 : Infinity);
-    if (!filled) {
-      setCiError(probability && upper > 1 ? 'assumptions.probabilityError' : 'assumptions.ciError');
+    const read = (text) => (text === '' ? NaN : Number(text));
+    const input = {
+      lower: read(ciLower),
+      upper: read(ciUpper),
+      mostLikely: ciMost === '' ? null : Number(ciMost),
+      upperBound: probability ? 1 : Infinity,
+    };
+    const problem = calibrationProblem(input);
+    if (problem) {
+      setCiError(PROBLEM_KEYS[problem]);
       return;
     }
+    const result = calibrateEstimate(input);
     setCiError(null);
-    onChange({ ...estimate, ...filled });
+    onChange({ ...estimate, ...result.estimate });
+    const plain = new Intl.NumberFormat(language, { maximumSignificantDigits: 6 });
+    if (!result.exact) {
+      setCiNote({
+        key: 'assumptions.ciNoteInexact',
+        vars: { lower: plain.format(result.range.lower), upper: plain.format(result.range.upper) },
+        caution: true,
+      });
+    } else if (result.shifted) {
+      setCiNote({ key: 'assumptions.ciNoteShifted', vars: {}, caution: false });
+    } else {
+      setCiNote(null);
+    }
     setCiOpen(false);
   };
 
@@ -79,6 +110,14 @@ export default function EstimateEditor({ labelKey, helpKey, estimate, onChange, 
       {overOne && (
         <p className="text-xs text-destructive mt-2">{t('assumptions.probabilityError')}</p>
       )}
+      {ciNote && (
+        <p
+          role="status"
+          className={`text-xs mt-2 ${ciNote.caution ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}`}
+        >
+          {t(ciNote.key, ciNote.vars)}
+        </p>
+      )}
       <div className="mt-3">
         <label className="text-xs text-muted-foreground mb-1 block">{t('assumptions.rationaleLabel')}</label>
         <Input
@@ -101,15 +140,29 @@ export default function EstimateEditor({ labelKey, helpKey, estimate, onChange, 
       ) : (
         <div className="mt-3 border-t border-border pt-3 space-y-2">
           <p className="text-xs text-muted-foreground">{t('assumptions.ciHint')}</p>
-          <div className="flex items-end gap-2 flex-wrap">
-            <div>
-              <label className="text-xs text-muted-foreground mb-1 block">{t('assumptions.ciLower')}</label>
-              <Input type="number" min="0" max={probability ? '1' : undefined} step="any" className="w-32 tabular-nums" value={ciLower} onChange={(e) => setCiLower(e.target.value)} />
-            </div>
-            <div>
-              <label className="text-xs text-muted-foreground mb-1 block">{t('assumptions.ciUpper')}</label>
-              <Input type="number" min="0" max={probability ? '1' : undefined} step="any" className="w-32 tabular-nums" value={ciUpper} onChange={(e) => setCiUpper(e.target.value)} />
-            </div>
+          {/* Same three columns as the points above, which these fill. items-end
+              keeps the inputs level when a translated label wraps. */}
+          <div className="grid grid-cols-3 gap-2 sm:gap-3 items-end">
+            {[
+              { labelKey: 'assumptions.ciLower', value: ciLower, set: setCiLower },
+              { labelKey: 'assumptions.ciMostLikely', value: ciMost, set: setCiMost },
+              { labelKey: 'assumptions.ciUpper', value: ciUpper, set: setCiUpper },
+            ].map((field) => (
+              <div key={field.labelKey}>
+                <label className="text-xs text-muted-foreground mb-1 block">{t(field.labelKey)}</label>
+                <Input
+                  type="number"
+                  min="0"
+                  max={probability ? '1' : undefined}
+                  step="any"
+                  className="tabular-nums"
+                  value={field.value}
+                  onChange={(e) => field.set(e.target.value)}
+                />
+              </div>
+            ))}
+          </div>
+          <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={applyCi} className="text-xs">
               {t('assumptions.ciApply')}
             </Button>

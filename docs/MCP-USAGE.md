@@ -13,6 +13,14 @@ The eight shared tools: `compute_ale`, `simulate_scenario`, `evaluate_treatment`
 `optimize_controls`, `sensitivity_analysis`, `calibrate_estimate`, `search_fair_kb`,
 `validate_model`. WebMCP additionally exposes `list_scenarios` and `open_workbench_step`.
 
+`calibrate_estimate` takes a 90% range (`lower`, `upper`) and, optionally, the
+person's own `most_likely` value and the quantity's `upper_bound` (1 for a
+probability). The estimate it returns has that range; `fitted_range` and
+`exact` say so, and when no three-point estimate can match — a most likely
+value that would need a negative minimum, say — `exact` is false and
+`fitted_range` is the range the estimate really has. Losses are usually
+lopsided, so pass `most_likely` whenever there is one.
+
 `search_fair_kb` searches the bundled reference corpora (compromise-type
 write-ups with incident references, the control catalog with framework
 citations and typical effectiveness ranges, and the sample scenario library)

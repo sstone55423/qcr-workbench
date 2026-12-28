@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { validateFairModel, PROBABILITY_FACTORS } from '@/lib/qcr/models';
-import { ciToEstimate } from '@/lib/qcr/calibration';
+import { calibrateEstimate, calibrationProblem } from '@/lib/qcr/calibration';
 
 const est = (minimum, most_likely, maximum) => ({ minimum, most_likely, maximum });
 const fair = (overrides = {}) => ({
@@ -28,24 +28,23 @@ describe('probability factors are bounded by 1', () => {
   });
 });
 
-describe('ciToEstimate with an upper bound', () => {
-  it('clamps the implied maximum to the bound', () => {
-    const e = ciToEstimate(0.1, 0.9, 1); // unbounded, this gives a maximum ≈ 1.14
-    expect(ciToEstimate(0.1, 0.9).maximum).toBeGreaterThan(1);
-    expect(e.maximum).toBe(1);
-    expect(e.minimum).toBe(0);
-    expect(e.most_likely).toBeCloseTo(0.5, 10);
-    expect(() => validateFairModel(fair({ vulnerability: e }))).not.toThrow();
+// Interval entry for a probability must hand validateFairModel something it
+// accepts: the fit itself is covered in calibration.test.js.
+describe('interval entry for a probability factor', () => {
+  it.each([
+    ['a typical range', { lower: 0.02, upper: 0.15 }],
+    ['a range with its own most likely value', { lower: 0.02, upper: 0.15, mostLikely: 0.06 }],
+    ['a range too wide to fit under 1', { lower: 0.1, upper: 0.9 }],
+    ['a range close to 1', { lower: 0.6, upper: 0.97 }],
+    ['a range ending exactly at 1', { lower: 0.8, upper: 1 }],
+  ])('%s yields an estimate a model accepts', (_label, input) => {
+    const { estimate } = calibrateEstimate({ ...input, upperBound: 1 });
+    expect(estimate.maximum).toBeLessThanOrEqual(1);
+    expect(() => validateFairModel(fair({ vulnerability: estimate }))).not.toThrow();
   });
 
-  it('rejects an interval that reaches past the bound', () => {
-    expect(ciToEstimate(0.5, 1.5, 1)).toBeNull();
-  });
-
-  it('accepts an interval ending exactly at the bound', () => {
-    const e = ciToEstimate(0.8, 1, 1);
-    expect(e.maximum).toBe(1);
-    expect(e.most_likely).toBeLessThanOrEqual(1);
-    expect(e.minimum).toBeLessThanOrEqual(e.most_likely);
+  it('refuses a range that reaches past 1', () => {
+    expect(calibrationProblem({ lower: 0.5, upper: 1.5, upperBound: 1 })).toBe('upperBound');
+    expect(calibrateEstimate({ lower: 0.5, upper: 1.5, upperBound: 1 })).toBeNull();
   });
 });

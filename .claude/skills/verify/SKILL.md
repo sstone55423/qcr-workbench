@@ -82,6 +82,11 @@ npm run cf:dev                                              # build + wrangler d
    `e2e/fixtures/legacy-simulation-backup.json` in Settings — a simulation
    saved by model version 1. Its figures must not appear on the Simulation
    step or in the report until the simulation is re-run.
+   Interval entry (`e2e/interval-entry.spec.js`): on Assumptions, "Enter as a
+   90% confidence interval" for Primary Loss with 40000 / 350000 fills
+   0 / 131304 / 535018 and says the most likely value was placed off-centre;
+   adding a most likely value of 100000 fills 15537 / 100000 / 592026 with no
+   note; 195000 fills 0 / 195000 / 453300 and reports the range it really has.
 4. Lock → wrong passphrase rejected → correct passphrase → data persisted.
 5. Language cycle button (sidebar) → nav shows "Escenarios" (es), then
    "Szenarien"/"Projekte" (de).

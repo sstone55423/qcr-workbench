@@ -1,6 +1,6 @@
 // App identity used across the UI (welcome notice, issue reporter, help page).
 export const APP_NAME = 'QCR Workbench';
-export const APP_VERSION = '1.1';
+export const APP_VERSION = '1.2';
 export const APP_AUTHOR = 'Scott Thomas Stone';
 export const APP_YEAR = '2026';
 export const APP_URL = 'https://github.com/sstone55423/qcr-workbench';

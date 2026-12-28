@@ -1,4 +1,5 @@
 // Three-point (modified PERT) estimate utilities.
+import { betaCdf, betaQuantile } from '@/lib/qcr/beta';
 
 export const PERT_SHAPE = 4.0;
 
@@ -31,6 +32,21 @@ function pertBeta(estimate, shape) {
     alpha: 1 + (shape * (estimate.most_likely - low)) / range,
     beta: 1 + (shape * (estimate.maximum - estimate.most_likely)) / range,
   };
+}
+
+// The share of an estimate's outcomes at or below x — exact, no sampling.
+export function pertCdf(x, estimate, shape = PERT_SHAPE) {
+  const params = pertBeta(estimate, shape);
+  if (!params) return x >= estimate.minimum ? 1 : 0;
+  return betaCdf((x - params.low) / params.range, params.alpha, params.beta);
+}
+
+// The value a share p of an estimate's outcomes fall at or below: p = 0.95
+// gives its 95th percentile.
+export function pertQuantile(p, estimate, shape = PERT_SHAPE) {
+  const params = pertBeta(estimate, shape);
+  if (!params) return estimate.minimum;
+  return params.low + betaQuantile(p, params.alpha, params.beta) * params.range;
 }
 
 // Sample a bounded modified PERT distribution into a Float64Array.

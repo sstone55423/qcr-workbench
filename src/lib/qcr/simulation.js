@@ -127,11 +127,15 @@ export function simulateAnnualLoss(fair, iterations = DEFAULT_ITERATIONS, seed =
 }
 
 // Loss thresholds and the probability that annual loss strictly exceeds each.
-export function exceedanceCurve(annualLosses, points = 100) {
+// The thresholds run from zero to `upTo`, which is the largest simulated loss
+// unless the caller gives a lower one: the app's chart and saved curve use the
+// default, while the MCP tool stops at the 99th percentile so its few points
+// are not spent on the rarest years.
+export function exceedanceCurve(annualLosses, points = 100, upTo = null) {
   const n = annualLosses.length;
   let max = 0;
   for (let i = 0; i < n; i++) if (annualLosses[i] > max) max = annualLosses[i];
-  const top = Math.max(max, 1);
+  const top = Math.max(upTo ?? max, 1);
   const thresholds = [];
   const probabilities = [];
   for (let p = 0; p < points; p++) {

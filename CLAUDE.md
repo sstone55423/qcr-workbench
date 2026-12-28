@@ -65,6 +65,13 @@ load-bearing: Theme → Vault (the gate) → I18n → Project.
   parses it.** Workers AI's JSON mode was measured and rejected — it returned
   the suggestion lists empty. The note at the top of `worker/ai.js` has the
   figures; re-measure before changing the approach.
+- **Interval entry reports the range it achieved** (`calibrateEstimate` in
+  `src/lib/qcr/calibration.js`, shared by the Assumptions panel and the
+  `calibrate_estimate` MCP tool). The `range` it returns is measured from the
+  final three points — never hand back the requested range unmeasured, and
+  never cut a negative minimum off at zero without re-fitting. That was the
+  behaviour before app version 1.2, and it put a lopsided loss range's
+  expected loss about a third too high.
 - **No secrets outside the vault**: API keys live only in the encrypted
   `AppSettings` record. localStorage holds only non-secrets (theme, store
   registry, auto-lock minutes).

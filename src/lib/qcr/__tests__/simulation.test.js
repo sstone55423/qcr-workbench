@@ -167,6 +167,29 @@ describe('exceedanceCurve', () => {
       expect(probabilities[i]).toBeLessThanOrEqual(probabilities[i - 1]);
     }
   });
+
+  it('runs to the largest simulated loss by default — the app\'s chart and saved curve rely on it', () => {
+    const r = simulateAnnualLoss(model, 2000, 42);
+    const { thresholds, probabilities } = exceedanceCurve(r.annualLosses, 20);
+    expect(thresholds[19]).toBeCloseTo(r.max_loss, 6);
+    expect(probabilities[19]).toBe(0); // nothing exceeds the largest loss
+  });
+
+  it('stops where the caller says, with the same probabilities at the same thresholds', () => {
+    const r = simulateAnnualLoss(model, 2000, 42);
+    const { thresholds, probabilities } = exceedanceCurve(r.annualLosses, 20, r.percentile_99);
+    expect(thresholds[0]).toBe(0);
+    expect(thresholds[19]).toBeCloseTo(r.percentile_99, 6);
+    // About 1 year in 100 is worse than the 99th percentile.
+    expect(probabilities[19]).toBeGreaterThan(0.005);
+    expect(probabilities[19]).toBeLessThan(0.015);
+    // Each point is the true share of years above its threshold.
+    for (const i of [0, 7, 19]) {
+      let above = 0;
+      for (const x of r.annualLosses) if (x > thresholds[i]) above += 1;
+      expect(probabilities[i]).toBe(above / r.annualLosses.length);
+    }
+  });
 });
 
 describe('histogramBins', () => {

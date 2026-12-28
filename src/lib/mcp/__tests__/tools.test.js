@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { QCR_TOOLS, toolByName, MAX_ITERATIONS, REMOTE_MAX_ITERATIONS, MAX_TREATMENTS } from '@/lib/mcp/tools';
 import { expectedLoss } from '@/lib/qcr/fair';
-import { SIMULATION_MODEL_VERSION, ITERATION_CHOICES, DEFAULT_ITERATIONS } from '@/lib/qcr/simulation';
+import { SIMULATION_MODEL_VERSION, ITERATION_CHOICES, DEFAULT_ITERATIONS, simulateAnnualLoss } from '@/lib/qcr/simulation';
 
 const est = (minimum, most_likely, maximum) => ({ minimum, most_likely, maximum });
 const fair = {
@@ -29,8 +29,8 @@ describe('QCR MCP tool registry', () => {
     }
   });
 
-  it('compute_ale matches expectedLoss', () => {
-    expect(toolByName('compute_ale').run({ fair }).ale).toBeCloseTo(expectedLoss(fair).ale, 6);
+  it('compute_ale matches expectedLoss, to the cent', () => {
+    expect(toolByName('compute_ale').run({ fair }).ale).toBeCloseTo(expectedLoss(fair).ale, 2);
   });
 
   it('simulate_scenario is deterministic, summary-only (no raw loss array), 20-pt curve', () => {
@@ -53,9 +53,12 @@ describe('QCR MCP tool registry', () => {
     expect(out).toHaveProperty('returnOnControl');
   });
 
-  it('calibrate_estimate inverts a 90% CI to a PERT estimate', () => {
-    expect(toolByName('calibrate_estimate').run({ lower: 1_000_000, upper: 4_000_000 }).most_likely)
-      .toBeCloseTo(2_500_000, 6);
+  it('calibrate_estimate turns a 90% range into a three-point estimate', () => {
+    const out = toolByName('calibrate_estimate').run({ lower: 1_000_000, upper: 4_000_000 });
+    expect(out.most_likely).toBe(2_500_000); // narrow enough for a symmetric estimate
+    expect(out.minimum).toBeGreaterThan(0);
+    expect(out.maximum).toBeGreaterThan(4_000_000);
+    expect(out).toMatchObject({ fitted_range: { lower: 1_000_000, upper: 4_000_000 }, exact: true });
   });
 
   it('search_fair_kb finds relevant entries across corpora and respects filters', () => {
@@ -176,5 +179,172 @@ describe('tool input checks', () => {
   it('validate_model reports a probability above 1', () => {
     const out = toolByName('validate_model').run({ fair: { ...fair, vulnerability: est(5, 15, 35) } });
     expect(out).toEqual({ valid: false, error: 'vulnerability: a probability cannot be greater than 1' });
+  });
+});
+
+describe('calibrate_estimate', () => {
+  const calibrate = toolByName('calibrate_estimate').run;
+
+  it('uses the caller\'s most likely value and matches the range', () => {
+    const out = calibrate({ lower: 40_000, upper: 350_000, most_likely: 100_000 });
+    expect(out.most_likely).toBe(100_000);
+    expect(out.fitted_range).toEqual({ lower: 40_000, upper: 350_000 });
+    expect(out.exact).toBe(true);
+    expect(out).not.toHaveProperty('note');
+    // The estimate can go straight into a model.
+    const { minimum, most_likely, maximum } = out;
+    expect(toolByName('validate_model').run({ fair: { ...fair, primary_loss: { minimum, most_likely, maximum } } }).valid).toBe(true);
+  });
+
+  it('says when it had to choose the most likely value itself', () => {
+    const narrow = calibrate({ lower: 150_000, upper: 350_000 });
+    expect(narrow.most_likely).toBe(250_000);
+    expect(narrow.note).toMatch(/midpoint/);
+
+    const wide = calibrate({ lower: 40_000, upper: 350_000 });
+    expect(wide.minimum).toBe(0);
+    expect(wide.most_likely).toBeLessThan(195_000);
+    expect(wide.exact).toBe(true);
+    expect(wide.note).toMatch(/off-centre/);
+  });
+
+  it('says when the range could not be matched, and what range the estimate really has', () => {
+    const out = calibrate({ lower: 40_000, upper: 350_000, most_likely: 195_000 });
+    expect(out.exact).toBe(false);
+    expect(out.fitted_range.lower).toBeGreaterThan(65_000);
+    expect(out.fitted_range.upper).toBeCloseTo(350_000, -1);
+    expect(out.note).toContain(String(out.fitted_range.lower));
+    expect(out.note).toContain('with that most_likely');
+  });
+
+  it('keeps a probability inside 0–1 when told the bound', () => {
+    const out = calibrate({ lower: 0.02, upper: 0.15, most_likely: 0.06, upper_bound: 1 });
+    expect(out.maximum).toBeLessThanOrEqual(1);
+    expect(out.exact).toBe(true);
+    expect(calibrate({ lower: 0.1, upper: 0.9, upper_bound: 1 })).toMatchObject({ minimum: 0, maximum: 1, exact: false });
+  });
+
+  it('refuses unusable input with a reason, rather than returning nothing', () => {
+    expect(() => calibrate({ lower: 5, upper: 5 })).toThrow('0 ≤ lower < upper');
+    expect(() => calibrate({ lower: -1, upper: 5 })).toThrow('0 ≤ lower < upper');
+    expect(() => calibrate({ lower: 10, upper: 20, most_likely: 25 })).toThrow('most_likely must be a number between lower and upper');
+    expect(() => calibrate({ lower: 0.5, upper: 1.5, upper_bound: 1 })).toThrow('upper cannot be greater than upper_bound');
+    expect(() => calibrate({ lower: 1, upper: 2, upper_bound: 'one' })).toThrow('upper_bound must be a positive number');
+  });
+
+  it('describes the optional inputs so an assistant knows to use them', () => {
+    const tool = toolByName('calibrate_estimate');
+    expect(Object.keys(tool.inputSchema.properties)).toEqual(['lower', 'upper', 'most_likely', 'upper_bound']);
+    expect(tool.inputSchema.required).toEqual(['lower', 'upper']);
+    expect(tool.description).toMatch(/most_likely/);
+    expect(tool.description).toMatch(/upper_bound/);
+  });
+});
+
+// What a tool returns is read by an assistant and repeated to a person.
+describe('tool output is tidy', () => {
+  const treatment = {
+    annual_cost: 150000, frequency_reduction: 0.15, vulnerability_reduction: 0.35,
+    primary_loss_reduction: 0.2, secondary_loss_reduction: 0.1,
+  };
+  // Every number at any depth, with the path it was found at.
+  function numbers(value, path = '') {
+    if (typeof value === 'number') return [[path, value]];
+    if (value && typeof value === 'object') {
+      return Object.entries(value).flatMap(([key, inner]) => numbers(inner, path ? `${path}.${key}` : key));
+    }
+    return [];
+  }
+  const decimals = (x) => (String(x).split('.')[1] || '').length;
+
+  it('money is in cents and rates carry at most six decimals, in every tool', () => {
+    const outputs = {
+      compute_ale: toolByName('compute_ale').run({ fair }),
+      simulate_scenario: toolByName('simulate_scenario').run({ fair, iterations: 2000, seed: 42 }),
+      evaluate_treatment: toolByName('evaluate_treatment').run({ fair, treatment }),
+      optimize_controls: toolByName('optimize_controls').run({ fair, treatments: [treatment], budget: 1e9 }),
+      sensitivity_analysis: toolByName('sensitivity_analysis').run({ fair }),
+    };
+    for (const [tool, output] of Object.entries(outputs)) {
+      for (const [path, value] of numbers(output)) {
+        expect(decimals(value), `${tool}.${path} = ${value}`).toBeLessThanOrEqual(6);
+        expect(String(value), `${tool}.${path}`).not.toMatch(/e/); // no exponent notation
+      }
+    }
+    for (const key of ['ale', 'lossMagnitude', 'primaryLoss']) {
+      expect(decimals(outputs.compute_ale[key]), key).toBeLessThanOrEqual(2);
+    }
+    for (const key of ['mean', 'percentile_95', 'max_loss']) {
+      expect(decimals(outputs.simulate_scenario[key]), key).toBeLessThanOrEqual(2);
+    }
+    expect(decimals(outputs.evaluate_treatment.netBenefit)).toBeLessThanOrEqual(2);
+    expect(decimals(outputs.evaluate_treatment.returnOnControl)).toBeLessThanOrEqual(4);
+  });
+
+  it('rounding does not move a figure by more than half a cent', () => {
+    const e = expectedLoss(fair);
+    const out = toolByName('compute_ale').run({ fair });
+    expect(Math.abs(out.ale - e.ale)).toBeLessThanOrEqual(0.005);
+    expect(Math.abs(out.lef - e.lef)).toBeLessThanOrEqual(5e-7);
+  });
+
+  it('return on control is a ratio, and the description says so', () => {
+    const out = toolByName('evaluate_treatment').run({ fair, treatment });
+    expect(out.returnOnControl).toBeCloseTo(out.netBenefit / out.annualCost, 4);
+    for (const name of ['evaluate_treatment', 'optimize_controls']) {
+      expect(toolByName(name).description).toMatch(/ratio, not a percentage/);
+    }
+  });
+
+  it('a control costing nothing has no return on control rather than a division by zero', () => {
+    const out = toolByName('evaluate_treatment').run({ fair, treatment: { annual_cost: 0, vulnerability_reduction: 0.1 } });
+    expect(out.returnOnControl).toBeNull();
+  });
+
+  it('optimize_controls leaves ids out unless the caller supplied them', () => {
+    const optimize = toolByName('optimize_controls').run;
+    const worthwhile = { ...treatment, annual_cost: 5000 }; // cheap enough to beat doing nothing
+    const unnamed = optimize({ fair, treatments: [worthwhile], budget: 1e9 }).best;
+    expect(unnamed.treatments).toEqual([worthwhile]);
+    expect(unnamed).not.toHaveProperty('ids');
+    expect(optimize({ fair, treatments: [{ ...worthwhile, id: 't-1' }], budget: 1e9 }).best.ids).toEqual(['t-1']);
+    // One with an id and one without: still not a usable list of ids.
+    const mixed = optimize({ fair, treatments: [{ ...worthwhile, id: 't-1' }, { ...worthwhile, frequency_reduction: 0.5 }], budget: 1e9 }).best;
+    expect(mixed.treatments).toHaveLength(2);
+    expect(mixed).not.toHaveProperty('ids');
+    expect(optimize({ fair, treatments: [worthwhile], budget: 1 })).toEqual({ best: null, affordableExists: false });
+  });
+
+  it('sensitivity_analysis returns the factor and its swing, not the app\'s label key', () => {
+    const { baseline, rows } = toolByName('sensitivity_analysis').run({ fair });
+    expect(baseline).toBeCloseTo(expectedLoss(fair).ale, 2);
+    expect(rows).toHaveLength(5);
+    for (const row of rows) expect(Object.keys(row)).toEqual(['factor', 'low', 'high']);
+    // Still sorted widest swing first.
+    for (let i = 1; i < rows.length; i++) {
+      expect(rows[i - 1].high - rows[i - 1].low).toBeGreaterThanOrEqual(rows[i].high - rows[i].low);
+    }
+  });
+
+  it('the loss curve stops at the 99th percentile instead of the single worst year', () => {
+    const out = toolByName('simulate_scenario').run({ fair, iterations: 20000, seed: 42 });
+    expect(out.exceedance).toHaveLength(20);
+    expect(out.exceedance[0].loss).toBe(0);
+    expect(out.exceedance[19].loss).toBeCloseTo(out.percentile_99, 2);
+    expect(out.exceedance[19].loss).toBeLessThan(out.max_loss);
+    expect(out.exceedance[19].probability).toBeGreaterThan(0.005);
+    expect(out.exceedance[19].probability).toBeLessThan(0.015);
+    // The summary figures are untouched by where the curve ends.
+    const direct = simulateAnnualLoss(fair, 20000, 42);
+    expect(out.mean).toBe(Math.round(direct.mean * 100) / 100);
+    expect(out.percentile_99).toBe(Math.round(direct.percentile_99 * 100) / 100);
+  });
+
+  it('the loss curve still has something to show when fewer than 1 year in 100 has a loss', () => {
+    const rare = { ...fair, threat_event_frequency: est(0.001, 0.002, 0.003), vulnerability: est(0.1, 0.2, 0.3) };
+    const out = toolByName('simulate_scenario').run({ fair: rare, iterations: 20000, seed: 42 });
+    expect(out.percentile_99).toBe(0);
+    expect(out.exceedance[19].loss).toBeCloseTo(out.max_loss, 2);
+    expect(out.max_loss).toBeGreaterThan(0);
   });
 });

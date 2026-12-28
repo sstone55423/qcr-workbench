@@ -17,7 +17,7 @@ import {
 } from '@/lib/qcr/simulation';
 import { compareTreatment, optimizeTreatments } from '@/lib/qcr/treatments';
 import { sensitivityRows } from '@/lib/qcr/sensitivity';
-import { ciToEstimate } from '@/lib/qcr/calibration';
+import { calibrateEstimate, calibrationProblem } from '@/lib/qcr/calibration';
 import { validateFairModel, validateTreatment, FAIR_FACTORS } from '@/lib/qcr/models';
 
 // ── Work limits ─────────────────────────────────────────────────────────────
@@ -50,6 +50,29 @@ function resolveSeed(seed) {
   if (!Number.isSafeInteger(s)) throw new Error('seed must be a whole number');
   return s;
 }
+
+// ── Tidy output ─────────────────────────────────────────────────────────────
+// A result reaches a person by way of an assistant, and sixteen-digit floats
+// help neither. Money is rounded to cents, rates and probabilities to six
+// decimals and the return-on-control ratio to four — all far finer than the
+// estimates the figures are computed from.
+const cents = (x) => Math.round(x * 100) / 100;
+const rate = (x) => Math.round(x * 1e6) / 1e6;
+const tidyComparison = (c) => ({
+  baselineAle: cents(c.baselineAle),
+  residualAle: cents(c.residualAle),
+  riskReduction: cents(c.riskReduction),
+  annualCost: cents(c.annualCost),
+  netBenefit: cents(c.netBenefit),
+  returnOnControl: c.returnOnControl === null ? null : Math.round(c.returnOnControl * 1e4) / 1e4,
+});
+const ROC_NOTE = 'returnOnControl is a ratio, not a percentage: 1.24 means the net benefit is 124% of the control\'s annual cost.';
+
+const CALIBRATION_PROBLEMS = {
+  bounds: 'lower and upper must be numbers with 0 ≤ lower < upper',
+  upperBound: 'upper cannot be greater than upper_bound',
+  mostLikely: 'most_likely must be a number between lower and upper',
+};
 
 // ── JSON Schema fragments for tool inputs ───────────────────────────────────
 const estimate = (description) => ({
@@ -138,11 +161,23 @@ export const QCR_TOOLS = [
     description: 'Deterministic FAIR annualized loss expectancy (ALE) with its decomposition: TEF, vulnerability, loss event frequency, and loss magnitude.',
     inputSchema: { type: 'object', properties: { fair: fairSchema }, required: ['fair'] },
     readOnly: true,
-    run: ({ fair }) => { validateFairModel(fair); return expectedLoss(fair); },
+    run: ({ fair }) => {
+      validateFairModel(fair);
+      const e = expectedLoss(fair);
+      return {
+        tef: rate(e.tef),
+        vulnerability: rate(e.vulnerability),
+        lef: rate(e.lef),
+        primaryLoss: cents(e.primaryLoss),
+        expectedSecondaryLoss: cents(e.expectedSecondaryLoss),
+        lossMagnitude: cents(e.lossMagnitude),
+        ale: cents(e.ale),
+      };
+    },
   },
   {
     name: 'simulate_scenario',
-    description: 'Monte Carlo simulation of annual loss for a FAIR model: each simulated year draws a Poisson number of loss events and a separate loss for every event. Returns summary statistics (mean, median, P90/P95/P99, probability of a zero-loss year, max) and a 20-point loss-exceedance curve. The mean converges on the deterministic ALE from compute_ale. Deterministic for a given seed and model_version.',
+    description: 'Monte Carlo simulation of annual loss for a FAIR model: each simulated year draws a Poisson number of loss events and a separate loss for every event. Returns summary statistics (mean, median, P90/P95/P99, probability of a zero-loss year, max) and a 20-point loss-exceedance curve from zero to the 99th percentile. The mean converges on the deterministic ALE from compute_ale. Deterministic for a given seed and model_version.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -161,36 +196,40 @@ export const QCR_TOOLS = [
       validateFairModel(fair);
       const s = resolveSeed(seed);
       const sim = simulateAnnualLoss(fair, resolveIterations(iterations, limits), s);
-      const ex = exceedanceCurve(sim.annualLosses, 20);
+      // Stop the curve at the 99th percentile: run to the largest simulated
+      // year, half of its 20 points describe outcomes rarer than 1 in 100.
+      // (When fewer than 1 year in 100 has any loss, that percentile is zero
+      // and the largest year is all there is to show.)
+      const ex = exceedanceCurve(sim.annualLosses, 20, sim.percentile_99 > 0 ? sim.percentile_99 : null);
       return {
-        mean: sim.mean,
-        median: sim.median,
-        percentile_90: sim.percentile_90,
-        percentile_95: sim.percentile_95,
-        percentile_99: sim.percentile_99,
-        probability_of_zero_loss: sim.probability_of_zero_loss,
-        max_loss: sim.max_loss,
+        mean: cents(sim.mean),
+        median: cents(sim.median),
+        percentile_90: cents(sim.percentile_90),
+        percentile_95: cents(sim.percentile_95),
+        percentile_99: cents(sim.percentile_99),
+        probability_of_zero_loss: rate(sim.probability_of_zero_loss),
+        max_loss: cents(sim.max_loss),
         iterations: sim.iterations,
         seed: s,
         model_version: SIMULATION_MODEL_VERSION,
-        exceedance: ex.thresholds.map((loss, i) => ({ loss, probability: ex.probabilities[i] })),
+        exceedance: ex.thresholds.map((loss, i) => ({ loss: cents(loss), probability: rate(ex.probabilities[i]) })),
       };
     },
   },
   {
     name: 'evaluate_treatment',
-    description: 'Cost-benefit of one control against a FAIR model: baseline vs residual ALE, risk reduction, net benefit, and return on control (ROC).',
+    description: `Cost-benefit of one control against a FAIR model: baseline vs residual ALE, risk reduction, net benefit, and return on control (ROC). ${ROC_NOTE}`,
     inputSchema: { type: 'object', properties: { fair: fairSchema, treatment: treatmentSchema }, required: ['fair', 'treatment'] },
     readOnly: true,
     run: ({ fair, treatment }) => {
       validateFairModel(fair);
       validateTreatment(treatment);
-      return compareTreatment(fair, treatment);
+      return tidyComparison(compareTreatment(fair, treatment));
     },
   },
   {
     name: 'optimize_controls',
-    description: `Pick the control subset maximizing net benefit under an annual budget (exhaustive search; up to ${MAX_TREATMENTS} treatments). Returns the best set or null if nothing affordable beats doing nothing.`,
+    description: `Pick the control subset maximizing net benefit under an annual budget (exhaustive search; up to ${MAX_TREATMENTS} treatments). Returns the best set or null if nothing affordable beats doing nothing. ${ROC_NOTE}`,
     inputSchema: {
       type: 'object',
       properties: { fair: fairSchema, treatments: { type: 'array', items: treatmentSchema }, budget: { type: 'number' } },
@@ -205,7 +244,19 @@ export const QCR_TOOLS = [
       if (typeof budget !== 'number' || !Number.isFinite(budget) || budget < 0) {
         throw new Error('budget must be a non-negative number');
       }
-      return optimizeTreatments(fair, treatments, budget);
+      const { best, affordableExists } = optimizeTreatments(fair, treatments, budget);
+      if (!best) return { best: null, affordableExists };
+      // The app's treatments carry ids; a caller's usually do not, and a list
+      // of nulls says nothing.
+      const identified = best.ids.every((id) => id !== undefined && id !== null);
+      return {
+        best: {
+          treatments: best.treatments,
+          ...(identified ? { ids: best.ids } : {}),
+          comparison: tidyComparison(best.comparison),
+        },
+        affordableExists,
+      };
     },
   },
   {
@@ -213,18 +264,49 @@ export const QCR_TOOLS = [
     description: 'One-at-a-time tornado sensitivity: how far the ALE swings when each FAIR factor moves to its min/max while others hold at their means. Rows sorted widest-swing first.',
     inputSchema: { type: 'object', properties: { fair: fairSchema }, required: ['fair'] },
     readOnly: true,
-    run: ({ fair }) => { validateFairModel(fair); return sensitivityRows(fair); },
+    run: ({ fair }) => {
+      validateFairModel(fair);
+      // labelKey is the app's translation key for the factor — no use to a caller.
+      const { baseline, rows } = sensitivityRows(fair);
+      return {
+        baseline: cents(baseline),
+        rows: rows.map(({ factor, low, high }) => ({ factor, low: cents(low), high: cents(high) })),
+      };
+    },
   },
   {
     name: 'calibrate_estimate',
-    description: 'Convert a 90% confidence interval [lower, upper] into a PERT estimate {minimum, most_likely, maximum} usable as a FAIR factor. Returns null if the bounds are not a usable interval.',
+    description: 'Turn a 90% range — "I am 90% sure the value is between lower and upper" — into a three-point estimate {minimum, most_likely, maximum} usable as a FAIR factor, placed so that 5% of the estimate lies below lower and 5% above upper. Pass most_likely whenever the person has one: losses are usually lopsided, with the most likely value well below the midpoint, and without it the estimate is made as symmetric as the range allows. Pass upper_bound: 1 for a probability. fitted_range is the 90% range the returned estimate really has; exact is false when no three-point estimate could match what was asked, and note then says why.',
     inputSchema: {
       type: 'object',
-      properties: { lower: { type: 'number' }, upper: { type: 'number' } },
+      properties: {
+        lower: { type: 'number', description: 'Low end of the 90% range (the 5th percentile); at least 0' },
+        upper: { type: 'number', description: 'High end of the 90% range (the 95th percentile)' },
+        most_likely: { type: 'number', description: 'Optional: the most likely value, between lower and upper' },
+        upper_bound: { type: 'number', description: 'Optional: the largest value the quantity can take — 1 for a probability' },
+      },
       required: ['lower', 'upper'],
     },
     readOnly: true,
-    run: ({ lower, upper }) => ciToEstimate(lower, upper),
+    run: ({ lower, upper, most_likely, upper_bound }) => {
+      if (upper_bound !== undefined && upper_bound !== null && !(typeof upper_bound === 'number' && upper_bound > 0)) {
+        throw new Error('upper_bound must be a positive number');
+      }
+      const input = { lower, upper, mostLikely: most_likely ?? null, upperBound: upper_bound ?? Infinity };
+      const problem = calibrationProblem(input);
+      if (problem) throw new Error(CALIBRATION_PROBLEMS[problem]);
+      const { estimate, range, exact, assumedMostLikely, shifted } = calibrateEstimate(input);
+      let note;
+      if (!exact) {
+        note = `No three-point estimate within the limits matches this range${assumedMostLikely ? '' : ' with that most_likely'}. ` +
+          `The estimate returned puts 90% of outcomes between ${range.lower} and ${range.upper}.`;
+      } else if (shifted) {
+        note = 'No most_likely was given. A symmetric estimate could not match this range within the limits, so the most likely value was placed off-centre to fit.';
+      } else if (assumedMostLikely) {
+        note = 'No most_likely was given, so the midpoint was used (a symmetric estimate).';
+      }
+      return { ...estimate, fitted_range: range, exact, ...(note ? { note } : {}) };
+    },
   },
   {
     name: 'search_fair_kb',
