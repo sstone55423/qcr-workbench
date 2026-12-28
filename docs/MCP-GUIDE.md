@@ -13,7 +13,9 @@ Add this URL as an MCP connector in your assistant:
 https://qcr-workbench-v2.sstone55423.workers.dev/mcp
 ```
 
-It's a public, read-only calculation service — no sign-in required. In Claude,
+It's a public, read-only calculation service — no sign-in required. Because it
+is open to everyone, it limits how much one request can ask for: simulations
+run up to 50,000 iterations here (the app itself goes to 1,000,000). In Claude,
 open **Settings → Connectors → Add custom connector**, paste the URL, and enable
 the tools. (If the pretty domain has been cut over, `https://qcr-workbench.org/mcp`
 works too.)
@@ -41,7 +43,7 @@ the open project's scenarios, and jump to a workbench step.
 | `evaluate_treatment` | Cost-benefit of a control (net benefit, ROC) |
 | `optimize_controls` | Best control mix under a budget |
 | `sensitivity_analysis` | Which input drives the risk (tornado) |
-| `calibrate_estimate` | Turn a 90% confidence range into a PERT estimate |
+| `calibrate_estimate` | Turn a 90% range — and your most likely value, if you have one — into a three-point estimate |
 | `search_fair_kb` | Search the bundled knowledge base: compromise-type write-ups with incident references, the control catalog (framework citations, typical effectiveness ranges), and sample scenarios |
 | `validate_model` | Check that a FAIR model is well-formed |
 
@@ -63,8 +65,9 @@ Then ask:
 
 > *"Use compute_ale on this FAIR model, then simulate it at 20,000 iterations with seed 42."*
 
-You should get an **ALE of about $89,788** and a simulated mean near $90,000. If
-the assistant reproduces that exact ALE, it really called the tool rather than
+You should get an **ALE of about $89,788** and a simulated mean of about
+$87,000 — the same figure to within sampling error at 20,000 iterations. If the
+assistant reproduces that exact ALE, it really called the tool rather than
 guessing.
 
 Chain the tools for a full assessment in one request:

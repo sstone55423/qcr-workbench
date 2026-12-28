@@ -9,6 +9,10 @@ import { expectedLoss } from '@/lib/qcr/fair';
 import { compareTreatment } from '@/lib/qcr/treatments';
 import { toleranceStatus } from '@/lib/qcr/tolerance';
 import { executiveSummary } from '@/lib/qcr/reporting';
+import { currentSimulation, hasOutdatedSimulation, agreementWithAle } from '@/lib/qcr/simulation';
+import { fairNumbersEqual } from '@/lib/qcr/scenarioStore';
+import { findSampleById } from '@/data/sampleLibraries';
+import { narrativeIsStale } from '@/lib/qcr/aiFeatures';
 import { downloadText } from '@/lib/download';
 import { logAudit } from '@/lib/auditLog';
 import ChartCard from '@/components/charts/ChartCard';
@@ -28,7 +32,11 @@ export default function Report() {
   const [treatmentId, setTreatmentId] = useState('best');
 
   const expected = expectedLoss(scenario.fair);
-  const simulation = scenario.simulation?.summary || null;
+  // Only a simulation from the current model enters the report; one saved by
+  // an earlier model is out of date and is left out (the notice below says so).
+  const saved = currentSimulation(scenario);
+  const simulation = saved?.summary || null;
+  const outdated = hasOutdatedSimulation(scenario);
 
   const compared = treatments.map((x) => ({ treatment: x, comparison: compareTreatment(scenario.fair, x) }));
   const best = compared.length
@@ -39,10 +47,23 @@ export default function Report() {
     : compared.find((x) => x.treatment.id === treatmentId) || best;
 
   const appetite = currentProject?.tolerance || null;
-  const status = toleranceStatus(scenario.simulation?.exceedance, appetite);
+  const status = toleranceStatus(saved?.exceedance, appetite);
   const tolerance = status ? { ...appetite, actual: status.probability, within: status.within } : null;
 
-  const markdown = executiveSummary(scenario, expected, simulation, selected?.comparison || null, scenario.ai_narrative, t, tolerance);
+  // A stale AI narrative may quote figures the model no longer produces, so
+  // it stays out of the exported report until it is redrafted (the panel
+  // still shows it, flagged).
+  const narrative = narrativeIsStale(scenario) ? null : scenario.ai_narrative;
+  const sample = scenario.sample_id ? findSampleById(scenario.sample_id) : null;
+  const details = {
+    sample: !scenario.sample_id ? null
+      : sample && fairNumbersEqual(sample.fair, scenario.fair) ? 'untouched' : 'edited',
+    project: currentProject?.name || null,
+    run: saved ? { ...saved.params, date: new Date(saved.computed_at).toLocaleString() } : null,
+    agreement: simulation ? agreementWithAle(simulation, expected.ale) : null,
+    treatment: selected?.treatment || null,
+  };
+  const markdown = executiveSummary(scenario, expected, simulation, selected?.comparison || null, narrative, t, tolerance, details);
 
   const handleDownload = () => {
     downloadText(`${scenario.sample_id || scenario.id}-risk-report.md`, markdown, 'text/markdown');
@@ -86,7 +107,7 @@ export default function Report() {
         <div className="border border-border bg-muted/40 rounded-xl p-4 flex gap-3 text-sm">
           <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
           <p className="text-muted-foreground">
-            {t('report.noSimulation')}{' '}
+            {t(outdated ? 'report.outdatedSimulation' : 'report.noSimulation')}{' '}
             <Link to={`/scenarios/${scenario.id}/simulation`} className="text-primary hover:underline">
               {t('report.goSimulate')}
             </Link>

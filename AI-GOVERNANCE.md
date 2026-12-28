@@ -2,8 +2,9 @@
 
 QCR Workbench can optionally use AI models. Under the framing of the NIST AI
 RMF, ISO/IEC 42001, and the EU AI Act, this application is a **deployer** of
-third-party general-purpose models, not a provider: it ships no model, trains
-nothing, and the user selects and credentials every model that is used.
+third-party general-purpose models, not a provider: it ships no model and
+trains nothing, and the user chooses every model that is used: one that runs
+on their own device, or a provider they hold the credentials for.
 
 ## Principles (enforced in code, not just policy)
 
@@ -24,12 +25,18 @@ nothing, and the user selects and credentials every model that is used.
    drafted from; if the model or assumptions change afterward, the UI flags the
    narrative as stale until it is redrafted (and FAIR-estimate edits clear it
    outright).
-5. **Privacy by architecture.** AI calls go directly from the browser to the
-   user's chosen provider with the user's own key — no proxy, no middleman, no
+5. **Privacy by architecture.** With the user's own key, AI calls go directly
+   from the browser to the user's chosen provider — no proxy, no middleman, no
    logging layer. Fully local options (WebLLM over WebGPU, Chrome built-in AI,
-   local Ollama) are first-class and keep all content on-device. See
+   local Ollama) are first-class and keep all content on-device. No prompt
+   passes through this site's server: the site offers no AI service of its own.
+   No prompt, to any provider, carries the risk owner's name. See
    `DATA-PRIVACY.md`.
-6. **Auditability.** Each AI generation writes an `AuditEvent` (category `ai`)
+6. **No silent rerouting.** A provider the user picks is used or the call
+   fails; the app never falls through to another one, so a prompt cannot go
+   somewhere the user did not choose. On "Auto" the app uses the first provider
+   the user has set up.
+7. **Auditability.** Each AI generation writes an `AuditEvent` (category `ai`)
    naming the provider, so a reviewer can reconstruct what was AI-assisted.
 
 ## What AI is used for
@@ -39,6 +46,7 @@ nothing, and the user selects and credentials every model that is used.
 | Executive narrative draft | Scenario scoping text + computed figures | Stored with provenance + inputs hash; rendered with disclosure; appended to report export under an explicit disclosure heading |
 | Assumption suggestions | Scenario scoping text + existing assumptions + retrieved similar sample scenarios (bundled reference content) | Staged; each suggestion requires explicit user acceptance |
 | Treatment suggestions | Scenario scoping text + computed baseline figures + existing treatment names + retrieved control-catalog entries (bundled reference content) | Staged; accepting a suggestion opens it pre-filled in the treatment form for the analyst to review, adjust, and explicitly save (audit-logged); treatment economics are always recomputed deterministically from what is saved |
+| Connection test (Settings) | A fixed test sentence; no scenario content | Shows whether the provider answered; nothing is saved |
 
 Suggestion prompts are grounded by retrieval over reference content **bundled
 with the app** (sample scenarios and a curated control catalog with typical
@@ -55,11 +63,28 @@ them.
 - Any calculation, simulation, or comparison
 - Anything automatic or scheduled — every AI call is a user click
 
+## AI assistants that use the Workbench (MCP)
+
+The Workbench also offers its calculations as tools that an outside AI
+assistant can call: a remote MCP server on the hosted site, and experimental
+in-browser WebMCP tools. This is principle 1 seen from the other side. The
+assistant supplies the inputs and receives figures computed by the same
+deterministic functions the app uses, so it never has to estimate a number
+itself.
+
+- The remote tools are pure calculations. They cannot read or change anything
+  the user has stored.
+- The in-browser tools can also list the open project's scenarios and move
+  between steps. They cannot change an estimate or save anything.
+- Neither is used unless the user connects an assistant or switches the
+  in-browser tools on.
+
 ## Residual risks the user accepts
 
 - **Model error**: narratives can mischaracterize the computed results; the
   disclosure banner says so, and the numbers in the report tables remain
-  authoritative.
+  authoritative. The same goes for what a connected assistant says about the
+  figures the tools return.
 - **Provider exposure**: using a cloud provider sends scenario text to that
-  provider under the user's own agreement with them. Regulated content should
-  use the on-device options.
+  provider under the user's own agreement with them. Regulated, confidential
+  or personal content should use the on-device options.

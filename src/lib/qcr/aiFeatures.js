@@ -5,6 +5,7 @@ import { invokeAI, getLastAIRun } from '@/lib/ai';
 import { translate } from '@/lib/i18n';
 import { formatCurrency } from '@/lib/qcr/reporting';
 import { searchDocs } from '@/lib/qcr/retrieval';
+import { currentSimulation } from '@/lib/qcr/simulation';
 import { SAMPLE_LIBRARIES } from '@/data/sampleLibraries';
 import { CONTROL_CATALOG } from '@/data/controlCatalog';
 
@@ -14,12 +15,24 @@ import { CONTROL_CATALOG } from '@/data/controlCatalog';
 const enT = (key, vars) => translate('en', key, vars);
 
 // Small stable hash of the inputs a narrative was drafted from, so the UI can
-// tell when it has gone stale relative to the current model.
+// tell when it has gone stale relative to the current model. simulationParams
+// are the CURRENT simulation's params (iterations, seed, model version) or
+// null — an out-of-date simulation counts as none.
 export function inputsHash(scenario, simulationParams) {
   const text = JSON.stringify({ fair: scenario.fair, assumptions: scenario.assumptions, params: simulationParams || null });
   let h = 5381;
   for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) >>> 0;
   return h.toString(16);
+}
+
+// True when a saved narrative no longer matches what it was drafted from: the
+// estimates or assumptions changed, the simulation was re-run with other
+// settings, or the simulation it quoted came from a superseded model version.
+// A stale narrative may quote figures the model no longer produces, so it is
+// shown with a warning and kept OUT of the exported report until redrafted.
+export function narrativeIsStale(scenario) {
+  const narrative = scenario?.ai_narrative;
+  return !!narrative && narrative.inputs_hash !== inputsHash(scenario, currentSimulation(scenario)?.params);
 }
 
 const NARRATIVE_SCHEMA = {
@@ -35,7 +48,9 @@ const NARRATIVE_SCHEMA = {
 export async function draftExecutiveNarrative({ scenario, expected, simulation, comparison, t = enT }) {
   const facts = [
     `Scenario: ${scenario.name} — ${scenario.description}`,
-    `Asset: ${scenario.asset}; Threat: ${scenario.threat}; Effect: ${scenario.effect}; Owner: ${scenario.owner}`,
+    // No owner: that field usually names a person, and nothing a model writes
+    // depends on who it is. See DATA-PRIVACY.md.
+    `Asset: ${scenario.asset}; Threat: ${scenario.threat}; Effect: ${scenario.effect}`,
     `Deterministic results: annualized loss expectancy ${formatCurrency(expected.ale)}, ` +
       `${expected.lef.toFixed(2)} loss events/year expected, ${formatCurrency(expected.lossMagnitude)} per event.`,
     simulation
@@ -61,7 +76,7 @@ export async function draftExecutiveNarrative({ scenario, expected, simulation, 
   return {
     text: `${result.narrative}${bullets(result.key_risks, t('ai.keyRisks'))}${bullets(result.recommended_actions, t('ai.recommendedActions'))}`,
     provenance: run,
-    inputs_hash: inputsHash(scenario, scenario.simulation?.params),
+    inputs_hash: inputsHash(scenario, currentSimulation(scenario)?.params),
   };
 }
 

@@ -10,6 +10,11 @@ export const FAIR_FACTORS = [
   'secondary_loss_probability',
 ];
 
+// Factors that are probabilities and therefore bounded above by 1. The
+// simulation clamps them to [0, 1], so letting a larger value through here
+// would make the deterministic ALE disagree with the simulated one.
+export const PROBABILITY_FACTORS = ['vulnerability', 'secondary_loss_probability'];
+
 // 0 <= minimum <= most_likely <= maximum, all finite numbers.
 export function validateEstimate(estimate, label = 'estimate') {
   const { minimum, most_likely, maximum } = estimate || {};
@@ -28,7 +33,11 @@ export function validateEstimate(estimate, label = 'estimate') {
 export function validateFairModel(fair) {
   for (const factor of FAIR_FACTORS) {
     if (!fair?.[factor]) throw new Error(`FAIR model is missing ${factor}`);
-    validateEstimate(fair[factor], factor.replaceAll('_', ' '));
+    const label = factor.replaceAll('_', ' ');
+    validateEstimate(fair[factor], label);
+    if (PROBABILITY_FACTORS.includes(factor) && fair[factor].maximum > 1) {
+      throw new Error(`${label}: a probability cannot be greater than 1`);
+    }
   }
   return fair;
 }

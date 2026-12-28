@@ -40,11 +40,28 @@ Critical gotchas:
 ## Reference numbers (ransomware sample, must hold)
 
 - Deterministic ALE **$611,274**; LEF 0.29; loss magnitude $2,083,889.
-- Simulation (20,000 iterations, seed 42): mean ≈ $802,436 (within ~1% of the
-  analytic expectation ≈ $803,034), no-loss probability ≈ 72.8% (≈ exp(−LEF)),
-  median $0.
-- Default treatment (cost 150k; reductions 15/35/20/10%): residual ALE
+- Simulation (20,000 iterations, seed 42, model version 2): mean $607,907 —
+  the ALE to within sampling error, and the two must agree; no-loss
+  probability 75.2% (a little above exp(−LEF) = 74.6%, as it should be when
+  the event rate is itself uncertain); median $0; 95th percentile $3,357,320.
+- Treatment with cost 150k and reductions 15/35/20/10% (typed in; the form
+  starts at zero): residual ALE
   $276,000, net benefit $185,275, ROC 124%.
+
+## The Worker (`worker/`)
+
+`npm test` covers the Worker's limits by calling its fetch handler directly
+(`worker/__tests__/`). To drive it on the real runtime:
+
+```bash
+npx wrangler d1 migrations apply qcr-workbench-db --local   # once, and after a new migration
+npm run cf:dev                                              # build + wrangler dev on :8787
+```
+
+- D1 and the rate limit are simulated locally. Nothing in the Worker uses D1.
+- Worth probing: `/api/projects` → 404; `/api/ai` → 404 (the free AI relay was
+  removed in 1.5 and must stay gone); `simulate_scenario` with 50,001
+  iterations → a tool error; the 121st `/mcp` request in a minute → 429.
 
 ## Flows worth driving
 
@@ -56,8 +73,25 @@ Critical gotchas:
    report (`page.waitForEvent('download')`) and grep it for the ALE table.
 3. Invalidation probe: edit an estimate on Assumptions → Apply → Simulation
    page must show the empty-state guidance again.
+   Out-of-date probe (`e2e/outdated-simulation.spec.js`): restore
+   `e2e/fixtures/legacy-simulation-backup.json` in Settings — a simulation
+   saved by model version 1. Its figures must not appear on the Simulation
+   step or in the report until the simulation is re-run.
+   Interval entry (`e2e/interval-entry.spec.js`): on Assumptions, "Enter as a
+   90% confidence interval" for Primary Loss with 40000 / 350000 fills
+   0 / 131304 / 535018 and says the most likely value was placed off-centre;
+   adding a most likely value of 100000 fills 15537 / 100000 / 592026 with no
+   note; 195000 fills 0 / 195000 / 453300 and reports the range it really has.
 4. Lock → wrong passphrase rejected → correct passphrase → data persisted.
 5. Language cycle button (sidebar) → nav shows "Escenarios" (es), then
    "Szenarien"/"Projekte" (de).
+6. Privacy before any store (`e2e/privacy.spec.js`): the first screen's
+   "Privacy" link opens the statement, its Language box switches it, and
+   `/privacy` opens it directly. Inside the app both documents are under Help,
+   in the active language: nine sections in the privacy statement, seven
+   numbered principles in the governance notes, and no web links in either.
+7. No relay: Settings → Active Provider lists no Cloudflare option, and with
+   the network panel open no AI action sends a request to this site's own
+   address. Cloud providers are called at their own addresses.
 
 Watch `page.on('pageerror')` / console errors — the app should produce none.

@@ -27,6 +27,7 @@ import {
 } from '@/lib/qcr/scenarioStore';
 import { createBackup, restoreBackup } from '@/lib/backup';
 import { takeSnapshot, deleteSnapshot, listSnapshots } from '@/lib/qcr/snapshotStore';
+import { currentSimulation, hasOutdatedSimulation, SIMULATION_MODEL_VERSION } from '@/lib/qcr/simulation';
 
 const fair = (v = 1) => ({
   threat_event_frequency: { minimum: v, most_likely: v, maximum: v, unit: 'events/year' },
@@ -97,6 +98,37 @@ describe('invalidation rules', () => {
   });
 });
 
+describe('simulation model version on saved results', () => {
+  const summary = { mean: 1, percentile_95: 4321 };
+  const bins = { binWidth: 1, counts: [] };
+  const curve = { thresholds: [], probabilities: [] };
+
+  it('stamps every saved simulation with the model version that produced it', async () => {
+    let scenario = await createScenario(project.id, { name: 'S', fair: fair() });
+    scenario = await saveSimulation(scenario, { iterations: 1000, seed: 42 }, summary, bins, curve);
+    expect(scenario.simulation.params).toEqual({ iterations: 1000, seed: 42, model_version: SIMULATION_MODEL_VERSION });
+    expect(currentSimulation(scenario)).toEqual(scenario.simulation);
+    expect(hasOutdatedSimulation(scenario)).toBe(false);
+  });
+
+  it('treats a simulation saved by an earlier model as out of date until it is re-run', async () => {
+    let scenario = await createScenario(project.id, { name: 'S', fair: fair() });
+    // What model version 1 wrote: no version stamp.
+    scenario = await db.entities.Scenario.update(scenario.id, {
+      simulation: { params: { iterations: 1000, seed: 42 }, summary, histogram: bins, exceedance: curve, computed_at: '2026-10-18T00:00:00.000Z' },
+    });
+    expect(currentSimulation(scenario)).toBeNull();
+    expect(hasOutdatedSimulation(scenario)).toBe(true);
+    // A snapshot must not record the superseded model's tail figure...
+    expect((await takeSnapshot(project, [scenario])).entries[0].p95).toBeNull();
+
+    // ...and re-running replaces the old record with a current one.
+    scenario = await saveSimulation(scenario, { iterations: 1000, seed: 42 }, summary, bins, curve);
+    expect(hasOutdatedSimulation(scenario)).toBe(false);
+    expect((await takeSnapshot(project, [scenario])).entries[0].p95).toBe(4321);
+  });
+});
+
 describe('sample data loader', () => {
   it('loads the ten Stella Polaris scenarios and is idempotent', async () => {
     const first = await loadSampleScenarios(project.id);
@@ -162,10 +194,13 @@ describe('estimate rationale (documentation-only fair edits)', () => {
 describe('audit trail', () => {
   it('persists language-neutral message keys and params, not rendered text', async () => {
     await createScenario(project.id, { name: 'Audited', fair: fair() });
-    await new Promise((resolve) => setTimeout(resolve, 0)); // logAudit is fire-and-forget
-    const events = await db.entities.AuditEvent.filter({ project_id: project.id });
-    const created = events.find((e) => e.message_key === 'auditMsg.scenarioCreated');
-    expect(created).toBeTruthy();
+    // logAudit is fire-and-forget: wait for the entry, not for a fixed delay.
+    const created = await vi.waitFor(async () => {
+      const events = await db.entities.AuditEvent.filter({ project_id: project.id });
+      const found = events.find((e) => e.message_key === 'auditMsg.scenarioCreated');
+      expect(found).toBeTruthy();
+      return found;
+    });
     expect(created.category).toBe('scenario');
     expect(created.message_params).toEqual({ name: 'Audited' });
     expect(created.details).toBeUndefined();
@@ -207,7 +242,9 @@ describe('backup roundtrip', () => {
     expect(await db.entities.Scenario.list()).toHaveLength(0);
 
     const counts = await restoreBackup(backupText, 'backup-pass-123');
-    expect(counts).toEqual({ projects: 1, scenarios: 1, treatments: 1, snapshots: 1 });
+    // Audit events ride along too, but they are written fire-and-forget, so
+    // their count isn't pinned here — backup.test.js covers the audit trail.
+    expect(counts).toMatchObject({ projects: 1, scenarios: 1, treatments: 1, snapshots: 1 });
     const restored = await db.entities.Scenario.list();
     expect(restored).toHaveLength(1);
     expect(restored[0].id).toBe(scenario.id);

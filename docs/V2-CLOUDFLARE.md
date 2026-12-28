@@ -41,6 +41,10 @@ Cloudflare Access gates everything; Cf-Access-Authenticated-User-Email = owner.
 - **Phase 1 — foundation (DONE, local).** Worker + Static Assets serving the SPA;
   D1 schema (`migrations/0001_init.sql`); `/api/health` and D1-backed
   `/api/projects` CRUD. Verified locally via `wrangler dev`.
+  **`/api/projects` has since been switched off** (2026-12-27): it was live in
+  production with no login, so anyone could write to the database. The code is
+  parked in `worker/projects.js` and must not be routed until Cloudflare Access
+  (or another login) is in front of it — see that file and `SECURITY.md`.
 - **Phase 2 — data layer + AI.** Full scenario/treatment/audit endpoints; swap the
   frontend IndexedDB adapter for `fetch('/api/…')`; route narratives through AI
   Gateway; add the Vectorize FAIR knowledge base.
@@ -64,11 +68,23 @@ npm run d1:apply:remote
 npm run cf:deploy           # builds + wrangler deploy
 ```
 
+Deploying a change that adds a migration: apply the migration first
+(`npm run d1:apply:remote`), then deploy. Nothing in the Worker uses D1 today:
+the database is bound but dormant.
+
+The public endpoints and their limits are described in `SECURITY.md`. In local
+development the D1 database and the rate limit are simulated.
+
+The Worker has no AI route. It relayed a free hosted model (`/api/ai` →
+Workers AI) until app version 1.5, when that was removed: a relay puts user
+text on the server, which the Zero-Custody pattern forbids
+(`docs/whitepaper-zero-custody.md`).
+
 ## Open decisions
 
 - **Auth**: Cloudflare Access (assumed) vs. custom. Access = zero code, but needs
   a Zero Trust policy on the deployed hostname.
-- **AI provider**: Workers AI (fully in-network, free tier) vs. AI Gateway →
-  Anthropic BYOK (higher quality). Gateway supports both with failover.
+- **AI provider**: decided 2026-12-28 — none on the server. AI stays on the
+  device or goes straight from the browser to the user's own provider.
 - **Encryption**: v1's zero-knowledge vault is gone. If any field must stay
   client-encrypted (e.g. AI keys), decide per-field before Phase 2.

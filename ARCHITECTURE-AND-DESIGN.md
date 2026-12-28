@@ -26,9 +26,11 @@ with tail percentiles, and a cost-justified comparison of the controls you
 could buy to reduce it.
 
 It runs **entirely in the browser**. There is no account to create, nothing to
-install, and — critically — **no server that ever receives your risk data**.
-The site that hosts the app serves static files only; your scenarios, estimates,
-and results are computed on your machine and stored encrypted on your machine.
+install, and — critically — **no server that ever stores your risk data**. Your
+scenarios, estimates, and results are computed on your machine and stored
+encrypted on your machine. The hosted site serves the app's files and adds a
+calculation service for AI assistants (§4.3); nothing you enter in the app is
+ever sent to it.
 
 ---
 
@@ -49,10 +51,10 @@ Audit trail** — are stored in the browser's **IndexedDB as AES-GCM-256
 ciphertext**. The encryption key is never stored; it is *derived from your
 passphrase* each time you unlock:
 
-- **PBKDF2-SHA-256 over a random 16-byte salt** → a 256-bit AES-GCM key
-  (`src/lib/localdb/crypto.js`). New vaults use **600,000 iterations**; each
-  vault stores its own iteration count in metadata, so vaults created before
-  that change still unlock at their original 250,000.
+- **PBKDF2-SHA-256, 600,000 iterations, random 16-byte salt** → a 256-bit
+  AES-GCM key (`src/lib/localdb/crypto.js`). Vaults created by earlier
+  versions used 250,000 iterations; each vault stores its own count, so they
+  still open.
 - Each record is encrypted with a **fresh random 12-byte IV**; AES-GCM is
   authenticated, so tampering is detectable.
 - The derived key lives **only in memory** while the vault is unlocked. Locking
@@ -71,10 +73,12 @@ touches. They are stored **inside the same encrypted vault** (the
 `AppSettings` record), never in `localStorage` or plaintext. Only genuinely
 non-secret material lives in `localStorage`:
 
-- the **store registry** (workspace display names, optional hints — no
-  passphrases, no risk data),
+- the **store registry** (workspace display names, optional passphrase hints —
+  no passphrases, no risk data),
 - UI preferences that must be readable *before* the vault unlocks (theme,
-  language, auto-lock minutes),
+  auto-lock minutes) and a few flags (tutorial progress, "welcome shown", time
+  of the last backup, the switch for in-browser assistant tools). The language
+  choice is not here: it lives in the encrypted settings,
 - an **optional** lock-screen email, written only if the user explicitly enables
   "show on lock screen" and cleared when disabled.
 
@@ -87,15 +91,19 @@ real work. A non-secret registry lists them for the lock-screen picker; deleting
 a store is the *only* operation that destroys data, and it removes both the
 registry entry and the underlying database.
 
-### 2.4 The app makes zero network requests on its own
+### 2.4 Nothing about your work leaves without a click
 
-There is **no telemetry, no analytics, no error reporting, no update pings, and
-no first-party API** that receives content. Every byte that ever leaves the
-device does so because the user clicked something. The complete, exhaustive list
-of possible egress paths lives in [`DATA-PRIVACY.md`](DATA-PRIVACY.md); in
-summary they are: optional cloud-AI calls (browser → the provider *you*
-configured, with *your* key, no proxy), an optional one-time on-device model
-download, and web fonts. Nothing else.
+The app has **no telemetry, no analytics, no advertising and no error reporting
+of its own**. The only requests made without a click fetch the app's own files
+and check for a newer version; on the hosted site, Cloudflare's network-error
+reporting may also run, and it carries no user content. Every byte of user
+content that ever leaves the device does so because the user clicked something.
+The complete, exhaustive list of possible egress paths lives in
+[`DATA-PRIVACY.md`](DATA-PRIVACY.md); in summary they are: optional cloud-AI
+calls (browser → the provider *you* configured, with *your* key, no proxy),
+optional on-device model downloads,
+and the calculation tools an AI assistant can be connected to. Fonts are
+self-hosted. Nothing else.
 
 ### 2.5 Backups put the user in control of durability
 
@@ -171,9 +179,14 @@ until the passphrase unlocks the key.
   RNG, so storing it would waste space and risk drift.
 - **Treatment results are never stored** — they are recomputed from the current
   FAIR model at render, so they can never disagree with the estimates.
-- The Monte Carlo semantics are **v0-compatible on purpose** (ported exactly
-  from the original Python `qcr_core`); tests pin the quirks so they are not
-  "fixed" by accident.
+- The **simulation model is versioned** (`SIMULATION_MODEL_VERSION`). Version 2
+  samples a true modified PERT and draws a separate loss for every event, so
+  the simulated mean agrees with the deterministic ALE — a test enforces that
+  for every bundled sample. (Version 1, the port of the original Python
+  `qcr_core`, built the Beta shape from the PERT mean and shared one loss draw
+  across a year's events; it ran well above the ALE on skewed estimates.)
+  Every saved result carries the version that produced it, and a result from
+  any other version is treated as out of date rather than shown.
 
 ### 4.2 AI is constrained by design
 
@@ -187,16 +200,17 @@ AI is entirely optional and, when used, is boxed in (full detail in
    and enter the model only on explicit, per-item user acceptance.
 3. **Provenance + audit.** Every AI output is labeled with provider, model, and
    timestamp, written to the audit log, and stamped into the exported report.
-4. **Privacy by architecture.** Cloud calls go **browser → provider directly**
-   with the user's own key — no proxy, no logging middleman. Fully on-device
-   options (WebLLM over WebGPU, Chrome built-in AI, local Ollama) keep all text
-   on the machine.
+4. **Privacy by architecture.** With the user's own key, cloud calls go
+   **browser → provider directly** — no proxy, no logging middleman. Fully
+   on-device options (WebLLM over WebGPU, Chrome built-in AI, local Ollama)
+   keep all text on the machine. No prompt passes through the app's own
+   server: the hosted site offers no AI service (§4.3).
 
-### 4.3 The v2 Cloudflare shell (optional hosting evolution)
+### 4.3 The Cloudflare shell (the hosted deployment)
 
-The `main` deployment is a purely static SPA. The v2 branch wraps the *same*
-static app in a single **Cloudflare Worker** (`worker/index.js`,
-`wrangler.jsonc`) that:
+The app began as a purely static SPA and still runs as one on any static host.
+The hosted deployment wraps the *same* static app in a single **Cloudflare
+Worker** (`worker/index.js`, `wrangler.jsonc`) that:
 
 - serves the built SPA via **Static Assets** with client-router fallback,
 - redirects `www → apex` so there is **one canonical origin** (and one PWA
@@ -204,14 +218,16 @@ static app in a single **Cloudflare Worker** (`worker/index.js`,
 - exposes a **public, stateless `/mcp` endpoint** (Model Context Protocol) so
   the QCR domain math can be called as tools by external agents, and an in-page
   **WebMCP** bridge for in-browser agents,
-- offers an optional **free, keyless AI provider** (`/api/ai` → Cloudflare
-  Workers AI) alongside the bring-your-own-key providers,
-- keeps a **dormant D1 database** wired but unused — **by explicit choice, no
-  user risk data is stored in Cloudflare.**
+- has a **D1 database bound but dormant** — nothing reads or writes it; **by
+  explicit choice, no user risk data is stored in Cloudflare.**
+- offers **no AI service**. Until version 1.5 it relayed a free hosted model at
+  `/api/ai`. A relay puts user text on the server, which the Zero-Custody
+  pattern (`docs/whitepaper-zero-custody.md`) forbids, so it was removed.
 
 The important property is preserved: **the Cloudflare layer stores no user
 data.** The MCP endpoint is stateless (it computes and returns; it persists
-nothing), and the local-first vault remains the only home for scenarios and
+nothing) and receives only what an assistant's caller sends it, never anything
+from the app, and the local-first vault remains the only home for scenarios and
 estimates. Cloudflare is infrastructure for *serving and computing*, not a data
 custodian.
 
@@ -279,7 +295,7 @@ one click.
   where the number comes from.
 - **Reproducible exercises.** Seeded simulations mean an instructor's reference
   numbers (e.g. the documented `ransomware` sample: ALE **$611,274**, simulated
-  mean ≈ $802k, treatment residual $276,000, net benefit $185,275, ROC 124%)
+  mean $607,907, treatment residual $276,000, net benefit $185,275, ROC 124%)
   reproduce exactly on every student's machine.
 - **A worked example of privacy-by-architecture.** The codebase is a compact,
   readable case study in local-first design: passphrase-derived encryption, a

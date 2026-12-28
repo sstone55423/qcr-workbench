@@ -109,9 +109,11 @@ export default defineConfig({
     cspMetaPlugin(),
   ],
   // Vitest runs unit tests only; the Playwright e2e specs under e2e/ are driven
-  // separately by `npm run test:e2e` and must not be collected here.
+  // separately by `npm run test:e2e` and must not be collected here. The
+  // Worker's tests run here too: it uses only web-standard APIs, so its fetch
+  // handler is called directly with stand-in bindings.
   test: {
-    include: ['src/**/*.test.{js,jsx}'],
+    include: ['src/**/*.test.{js,jsx}', 'worker/**/*.test.js'],
   },
   // The '@' -> src alias was previously provided by the Base44 vite plugin.
   // Defined explicitly here so the app resolves imports standalone. Mirrors the

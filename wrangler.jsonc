@@ -1,7 +1,9 @@
 {
   // QCR Workbench v2 — Cloudflare-native. A single Worker serves the built
-  // React SPA (Static Assets) and an /api/* backend backed by D1. This replaces
-  // the v1 Pages (static-only) deployment on the main branch.
+  // React SPA (Static Assets) plus two small public endpoints: /api/health and
+  // /mcp (the calculation tools). Project data stays in the browser, and no
+  // route receives what a user types. This replaces the v1 Pages (static-only)
+  // deployment on the main branch.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "qcr-workbench-v2",
   "main": "worker/index.js",
@@ -31,6 +33,10 @@
     // still serve normally (with SPA fallback + _headers) — just via the Worker.
     "run_worker_first": true
   },
+  // D1 is bound but dormant: nothing in the Worker reads or writes it. The
+  // project tables from migration 0001 belong to an API that is switched off
+  // (worker/projects.js), and the ai_usage table from 0002 counted requests to
+  // the free AI route that app version 1.5 removed.
   "d1_databases": [
     {
       "binding": "DB",
@@ -39,7 +45,23 @@
       "migrations_dir": "migrations"
     }
   ],
-  // Workers AI — the free, keyless AI provider (env.AI.run). Powers /api/ai.
-  "ai": { "binding": "AI" },
-  "observability": { "enabled": true }
+  // Burst limit for the public /mcp endpoint, one count per caller address
+  // (worker/http.js). It is approximate and is counted separately in each
+  // Cloudflare location, so it slows a single source down; it is not a hard
+  // cap. It is deliberately roomy, because many Claude users behind one
+  // connector address share a count.
+  // namespace_id is any integer unique within the Cloudflare account.
+  "ratelimits": [
+    { "name": "MCP_LIMITER", "namespace_id": "7302", "simple": { "limit": 120, "period": 60 } }
+  ],
+  // Logging. The Worker's own lines are kept: a refusal by its reason and any
+  // failure (worker/index.js) — never a request's content or a
+  // caller's address. Cloudflare's per-request log is OFF: it recorded every
+  // request's headers, visitor address included, for up to 7 days, which does
+  // not fit an app that promises no telemetry. To trace abuse, set
+  // invocation_logs to true for a while and deploy; it records from then on.
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "invocation_logs": false }
+  }
 }

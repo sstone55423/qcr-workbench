@@ -9,7 +9,9 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { useI18n } from '@/lib/I18nContext';
 
-export default function BackupRestore() {
+// onRestored: lets the Settings page re-read the stored settings a restore
+// just replaced, so its form can't save stale values over them.
+export default function BackupRestore({ onRestored = null }) {
   const { loadProjects } = useProject();
   const { toast } = useToast();
   const { t } = useI18n();
@@ -121,6 +123,7 @@ export default function BackupRestore() {
       const text = await file.text();
       const result = await restoreBackup(text, passphrase);
       await loadProjects();
+      await onRestored?.();
       toast({
         title: t('br.restored'),
         description: t('br.restoredDesc', { projects: result.projects, scenarios: result.scenarios }),

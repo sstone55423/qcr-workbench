@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useI18n } from '@/lib/I18nContext';
 import { LANGUAGES } from '@/lib/i18n';
 import { appSettings, setStoreEmail } from '@/lib/localdb/store';
@@ -26,8 +26,17 @@ export default function Settings() {
   const [saving, setSaving] = useState(false);
   const [autoLockMin, setAutoLockMin] = useState(() => getAutoLockMinutes());
 
-  useEffect(() => {
-    (async () => {
+  // Loaded on mount AND after an in-app backup restore: a restore rewrites the
+  // stored settings underneath this form, and saving the stale form afterwards
+  // would overwrite the restored API keys with blanks. `loaded` gates Save so
+  // a failed read can't be saved back as an all-blank form either.
+  const [loaded, setLoaded] = useState(false);
+  // t changes identity when the language is switched (on this very page); read
+  // it through a ref so that doesn't re-run the load and discard unsaved edits.
+  const tRef = useRef(t);
+  tRef.current = t;
+  const loadSettings = useCallback(async () => {
+    try {
       const s = await appSettings.get();
       setContactEmail(s.contact_email || '');
       setEmailShowOnLock(!!s.email_show_on_lock);
@@ -43,13 +52,19 @@ export default function Settings() {
         ollama_model: s.ollama_model || '',
         webllm_model: s.webllm_model || '',
       });
-    })();
-  }, []);
+      setLoaded(true);
+    } catch (err) {
+      toast({ title: tRef.current('settings.loadFailed'), description: err.message, variant: 'destructive' });
+    }
+  }, [toast]);
+
+  useEffect(() => { loadSettings(); }, [loadSettings]);
 
   const handleSave = async () => {
     setSaving(true);
     const email = contactEmail.trim();
-    await appSettings.set({
+    try {
+      await appSettings.set({
       contact_email: email,
       email_show_on_lock: emailShowOnLock,
       email_show_in_report: emailShowInReport,
@@ -62,13 +77,17 @@ export default function Settings() {
       ollama_url: ai.ollama_url.trim(),
       ollama_model: ai.ollama_model.trim(),
       webllm_model: ai.webllm_model || '',
-    });
-    // Mirror the email into this store's non-secret registry entry ONLY when the
-    // user opts to show it on the unlock screen (which renders before unlock).
-    // Otherwise keep it strictly inside the encrypted vault.
-    if (currentStore?.id) setStoreEmail(currentStore.id, emailShowOnLock && email ? email : '');
-    setSaving(false);
-    toast({ title: t('settings.savedToast') });
+      });
+      // Mirror the email into this store's non-secret registry entry ONLY when the
+      // user opts to show it on the unlock screen (which renders before unlock).
+      // Otherwise keep it strictly inside the encrypted vault.
+      if (currentStore?.id) setStoreEmail(currentStore.id, emailShowOnLock && email ? email : '');
+      toast({ title: t('settings.savedToast') });
+    } catch (err) {
+      toast({ title: t('settings.saveFailed'), description: err.message, variant: 'destructive' });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -135,12 +154,12 @@ export default function Settings() {
           </div>
         </div>
 
-        <Button onClick={handleSave} disabled={saving} className="gap-2">
+        <Button onClick={handleSave} disabled={saving || !loaded} className="gap-2">
           {saving ? <CheckCircle2 className="w-4 h-4" /> : <Save className="w-4 h-4" />}
           {saving ? t('settings.saved') : t('settings.saveSettings')}
         </Button>
 
-        <BackupRestore />
+        <BackupRestore onRestored={loadSettings} />
       </div>
       <Copyright />
     </div>

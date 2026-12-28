@@ -7,13 +7,14 @@
 import { db } from '@/lib/localdb/store';
 import { logAudit } from '@/lib/auditLog';
 import { expectedLoss } from '@/lib/qcr/fair';
+import { currentSimulation } from '@/lib/qcr/simulation';
 
 export async function takeSnapshot(project, scenarios) {
   const entries = scenarios.map((s) => ({
     scenario_id: s.id,
     name: s.name,
     ale: expectedLoss(s.fair).ale,
-    p95: s.simulation?.summary?.percentile_95 ?? null,
+    p95: currentSimulation(s)?.summary?.percentile_95 ?? null,
   }));
   const record = await db.entities.Snapshot.create({
     project_id: project.id,

@@ -6,6 +6,7 @@
 import { db } from '@/lib/localdb/store';
 import { logAudit } from '@/lib/auditLog';
 import { validateFairModel, validateTreatment, FAIR_FACTORS } from '@/lib/qcr/models';
+import { SIMULATION_MODEL_VERSION } from '@/lib/qcr/simulation';
 import { getLibrary, DEFAULT_LIBRARY_ID } from '@/data/sampleLibraries';
 
 // True when the numeric parts of two FAIR models match. Estimates also carry
@@ -72,10 +73,13 @@ export async function updateScenarioAssumptions(scenario, assumptions) {
   return record;
 }
 
+// The result is stamped with the simulation model version that produced it:
+// (fair, iterations, seed, model version) fully determines the numbers, and
+// readers use currentSimulation() to ignore results from any other version.
 export async function saveSimulation(scenario, params, summary, histogram, exceedance) {
   const record = await db.entities.Scenario.update(scenario.id, {
     simulation: {
-      params,
+      params: { ...params, model_version: SIMULATION_MODEL_VERSION },
       summary,
       histogram,
       exceedance,

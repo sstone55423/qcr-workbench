@@ -3,7 +3,7 @@
 
 import { appSettings } from '@/lib/localdb/store';
 import { invokeClaude } from '@/lib/anthropic';
-import { aiLanguageDirective } from '@/lib/i18n';
+import { aiLanguageDirective, translate } from '@/lib/i18n';
 import { nanoSupported, nanoUsable, primeNanoAvailability, invokeNano, invokeWebLLM } from '@/lib/localAI';
 
 export const AI_PROVIDERS = [
@@ -13,13 +13,9 @@ export const AI_PROVIDERS = [
   { id: 'ollama', label: 'Local (Ollama)' },
   { id: 'qwen', label: 'Qwen (DashScope)' },
   { id: 'cerebras', label: 'Cerebras' },
-  // On-device, no key. Ranked ahead of Cloudflare so a private on-device option
-  // wins auto for keyless users; a configured cloud key still wins over both.
+  // On-device, no key. A configured cloud key still wins auto over these.
   { id: 'nano', label: 'Chrome Built-in (Gemini Nano)' },
   { id: 'webllm', label: 'Built-in AI (on-device)' },
-  // Free, keyless, server-side (routes through this app's Worker → Workers AI).
-  // Ranked last: the auto fallback for a keyless user with no on-device option.
-  { id: 'cloudflare', label: 'Cloudflare Workers AI (free)' },
 ];
 
 export function hasCredentials(providerId, s) {
@@ -33,18 +29,31 @@ export function hasCredentials(providerId, s) {
   // keyless user auto-defaults to it (and never to an unusable Nano).
   if (providerId === 'nano') return nanoUsable();
   if (providerId === 'webllm') return !!s.webllm_model;
-  // Keyless and always available when the app is served by its Worker (prod or
-  // `cf:dev`). In a plain Vite dev server there's no /api/ai backend.
-  if (providerId === 'cloudflare') return true;
   return false;
 }
 
+// True when the user picked a specific provider (anything but auto).
+const explicitChoice = (s) => !!s.ai_provider && s.ai_provider !== 'auto';
+
+// An explicit choice is honored or fails — it never falls through to another
+// provider, so a prompt can't silently go somewhere the user didn't pick
+// (e.g. on-device selected but not set up yet). Only 'auto' searches the list.
 export function resolveProvider(s) {
-  if (s.ai_provider && s.ai_provider !== 'auto' && hasCredentials(s.ai_provider, s)) {
-    return s.ai_provider;
-  }
+  if (explicitChoice(s)) return hasCredentials(s.ai_provider, s) ? s.ai_provider : null;
   const found = AI_PROVIDERS.find(p => hasCredentials(p.id, s));
   return found ? found.id : null;
+}
+
+// Chrome's on-device AI reports availability asynchronously; when nothing has
+// resolved yet and Nano could be the answer (auto, or Nano chosen), wait for
+// the probe and resolve again so the first call doesn't lose the race.
+async function resolveProviderAsync(s) {
+  let provider = resolveProvider(s);
+  if (!provider && nanoSupported() && (!explicitChoice(s) || s.ai_provider === 'nano')) {
+    await primeNanoAvailability();
+    provider = resolveProvider(s);
+  }
+  return provider;
 }
 
 // Best-effort model label per provider, for provenance/accountability records.
@@ -57,7 +66,6 @@ const PROVIDER_MODELS = {
   ollama: (s) => s.ollama_model || 'llama3.1',
   nano: () => 'Gemini Nano (on-device)',
   webllm: (s) => s.webllm_model || 'on-device model',
-  cloudflare: () => 'Llama 3.3 70B (Cloudflare Workers AI)',
 };
 
 export function describeAI(providerId, s) {
@@ -75,14 +83,7 @@ export function getLastAIRun() { return lastAIRun; }
 // before/while generating. Returns { provider, label, model } or null if none.
 export async function resolveAIDescription(settings) {
   const s = settings || await appSettings.get();
-  let provider = resolveProvider(s);
-  // If we resolved to nothing or only the keyless Cloudflare fallback, but the
-  // user didn't explicitly pick Cloudflare and Chrome's on-device AI might be
-  // available, probe it and re-resolve so the more private option wins.
-  if (nanoSupported() && s.ai_provider !== 'cloudflare' && (!provider || provider === 'cloudflare')) {
-    await primeNanoAvailability();
-    provider = resolveProvider(s);
-  }
+  const provider = await resolveProviderAsync(s);
   return provider ? describeAI(provider, s) : null;
 }
 
@@ -92,10 +93,55 @@ function withSchema(prompt, jsonSchema) {
     : prompt;
 }
 
-function parseResult(text, jsonSchema) {
+// A model asked for JSON in plain text usually gets the structure right but
+// can leave a raw line break or tab inside a string, which JSON forbids —
+// a hosted Llama 3.3 did it in 2 of 7 multi-paragraph narratives when
+// measured (2026-12-27), and other small models do the same. This escapes control characters that sit INSIDE
+// string literals and touches nothing else, so a well-formed answer comes
+// through unchanged.
+export function escapeControlCharsInJsonStrings(json) {
+  let out = '';
+  let inString = false;
+  let escaped = false;
+  for (const ch of json) {
+    if (!inString) {
+      if (ch === '"') inString = true;
+      out += ch;
+    } else if (escaped) {
+      escaped = false;
+      out += ch;
+    } else if (ch === '\\') {
+      escaped = true;
+      out += ch;
+    } else if (ch === '"') {
+      inString = false;
+      out += ch;
+    } else if (ch < ' ') {
+      out += ch === '\n' ? '\\n' : ch === '\r' ? '\\r' : ch === '\t' ? '\\t'
+        : `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`;
+    } else {
+      out += ch;
+    }
+  }
+  return out;
+}
+
+// Pulls the JSON object out of a model's text answer. A well-formed answer is
+// parsed as it stands; the repair above is tried only when that fails, and if
+// the repair does not help, the original error is the one reported.
+export function parseResult(text, jsonSchema) {
   if (!jsonSchema) return text;
   const match = text.match(/\{[\s\S]*\}/);
-  return JSON.parse(match ? match[0] : text);
+  const candidate = match ? match[0] : text;
+  try {
+    return JSON.parse(candidate);
+  } catch (strictError) {
+    try {
+      return JSON.parse(escapeControlCharsInJsonStrings(candidate));
+    } catch {
+      throw strictError;
+    }
+  }
 }
 
 // OpenAI-compatible chat completions (used by OpenAI, Qwen, and Ollama).
@@ -114,22 +160,6 @@ async function chatCompletions({ baseUrl, apiKey, model, prompt }) {
   }
   const data = await resp.json();
   return data.choices?.[0]?.message?.content || '';
-}
-
-// Free, keyless Workers AI via this app's own Worker route (browsers can't call
-// the AI binding directly). Only works when served by the Worker (prod/cf:dev).
-async function invokeCloudflare(prompt) {
-  const resp = await fetch('/api/ai', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ prompt }),
-  });
-  if (!resp.ok) {
-    const err = await resp.json().catch(() => ({}));
-    throw new Error(err.error || `Cloudflare AI error (${resp.status})`);
-  }
-  const data = await resp.json();
-  return data.text || '';
 }
 
 async function invokeGemini({ apiKey, prompt }) {
@@ -155,16 +185,18 @@ async function invokeGemini({ apiKey, prompt }) {
 // language rather than the UI language (e.g. keyword extraction).
 export async function invokeAI({ prompt, jsonSchema = null, settings = null, skipLanguageDirective = false }) {
   const s = settings || await appSettings.get();
-  let provider = resolveProvider(s);
-  // Keyless default: if nothing resolved — or only the always-available Cloudflare
-  // fallback did — but Chrome's on-device AI is present and the user didn't
-  // explicitly choose Cloudflare, wait for the availability probe and retry so the
-  // more private on-device option wins (and the first call doesn't lose the race).
-  if (nanoSupported() && s.ai_provider !== 'cloudflare' && (!provider || provider === 'cloudflare')) {
-    await primeNanoAvailability();
-    provider = resolveProvider(s);
-  }
+  const provider = await resolveProviderAsync(s);
   if (!provider) {
+    // A choice saved before version 1.5, when the site still relayed a free
+    // hosted model. It fails with its own message: falling through to another
+    // provider would send the prompt somewhere the user did not pick.
+    if (s.ai_provider === 'cloudflare') {
+      throw new Error(translate(s.language || 'en', 'ai.cfRemoved'));
+    }
+    if (explicitChoice(s)) {
+      const label = AI_PROVIDERS.find(p => p.id === s.ai_provider)?.label || s.ai_provider;
+      throw new Error(`The selected AI provider (${label}) is not set up yet. Finish its setup in Settings, or choose a different provider.`);
+    }
     throw new Error('No AI provider configured. Add an API key in Settings, or use the built-in on-device AI.');
   }
   lastAIRun = { ...describeAI(provider, s), at: new Date().toISOString() };
@@ -182,8 +214,6 @@ export async function invokeAI({ prompt, jsonSchema = null, settings = null, ski
     text = await invokeNano(fullPrompt);
   } else if (provider === 'webllm') {
     text = await invokeWebLLM(fullPrompt, s.webllm_model);
-  } else if (provider === 'cloudflare') {
-    text = await invokeCloudflare(fullPrompt);
   } else if (provider === 'openai') {
     text = await chatCompletions({
       baseUrl: 'https://api.openai.com/v1',

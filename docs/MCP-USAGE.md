@@ -13,6 +13,14 @@ The eight shared tools: `compute_ale`, `simulate_scenario`, `evaluate_treatment`
 `optimize_controls`, `sensitivity_analysis`, `calibrate_estimate`, `search_fair_kb`,
 `validate_model`. WebMCP additionally exposes `list_scenarios` and `open_workbench_step`.
 
+`calibrate_estimate` takes a 90% range (`lower`, `upper`) and, optionally, the
+person's own `most_likely` value and the quantity's `upper_bound` (1 for a
+probability). The estimate it returns has that range; `fitted_range` and
+`exact` say so, and when no three-point estimate can match — a most likely
+value that would need a negative minimum, say — `exact` is false and
+`fitted_range` is the range the estimate really has. Losses are usually
+lopsided, so pass `most_likely` whenever there is one.
+
 `search_fair_kb` searches the bundled reference corpora (compromise-type
 write-ups with incident references, the control catalog with framework
 citations and typical effectiveness ranges, and the sample scenario library)
@@ -44,6 +52,13 @@ HTTP (stateless Streamable HTTP).
 > If Cloudflare Access is later enabled on the host, MCP clients must present an
 > Access **service token** (`CF-Access-Client-Id` / `CF-Access-Client-Secret`
 > headers) or the endpoint must sit outside the Access policy.
+
+**Limits.** The server is public and has no sign-in, so each request is
+bounded: a 64 KB body, at most 10 calls in a JSON-RPC batch, at most 50,000
+simulated years in total, and 120 requests a minute per address. A request over
+a limit gets an error that says which one. `simulate_scenario` defaults to
+20,000 iterations; for larger runs (up to 1,000,000) use the app itself or
+WebMCP, where the work happens on your own machine.
 
 ### Option 1 — MCP Inspector (quickest sanity check)
 
@@ -150,5 +165,6 @@ it has to call `compute_ale`.
 |---|---|---|
 | Runs on | Cloudflare Worker (server) | In the browser page |
 | Best for | Claude Desktop, scripts, CI, shared access | An agent operating the live app privately |
-| Data | Goes through the Worker/D1 | Stays in the browser |
+| Data | The figures you send go to the Worker, which computes and stores nothing | Stays in the browser |
+| Largest simulation | 50,000 iterations per request | 1,000,000 iterations |
 | Maturity | Stable | Emerging (Edge/Chrome only) |

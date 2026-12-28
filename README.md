@@ -54,10 +54,10 @@ not affiliated with or endorsed by the FAIR Institute.
 
 ## Architecture
 
-- **No backend.** A static SPA (React 19 + Vite 7 + Tailwind 4 + shadcn/ui).
-  The host serves files; it never sees data.
+- **No backend for your data.** A static SPA (React 19 + Vite 8 + Tailwind 4 +
+  shadcn/ui). The host serves files and stores nothing you enter.
 - **Encrypted vault.** All entities live in IndexedDB as AES-GCM-256
-  ciphertext under a PBKDF2-derived key (250k iterations). Locking the vault
+  ciphertext under a PBKDF2-derived key (600k iterations). Locking the vault
   drops the key from memory. A forgotten passphrase is unrecoverable by design.
 - **Multi-store.** Each workspace is its own IndexedDB database; switch from
   the lock screen.
@@ -65,6 +65,7 @@ not affiliated with or endorsed by the FAIR Institute.
   generations, exports) is recorded per project.
 - **BYO-key AI, optional.** Anthropic / OpenAI / Gemini / Qwen / local Ollama /
   on-device WebLLM / Chrome built-in AI. Calls go browser → provider directly.
+  No prompt ever passes through this app's own server.
   AI never performs risk math. See `AI-GOVERNANCE.md`.
 - **7 languages** (en, es, de, fr, pt, tr, ru) with enforced key parity.
 - **Offline-capable PWA** with a strict CSP.
@@ -85,8 +86,10 @@ npm run lint
 npm run build      # static dist/ with CSP meta + PWA service worker
 ```
 
-The risk math lives in `src/lib/qcr/` as pure functions (ported from the v0
-`qcr_core` Python package; the Monte Carlo semantics are preserved exactly).
+The risk math lives in `src/lib/qcr/` as pure functions (first ported from the
+v0 `qcr_core` Python package). The Monte Carlo model is versioned: version 2
+samples a true modified PERT and draws a separate loss per event, and its mean
+agrees with the deterministic ALE.
 Pages stay thin; the encrypted entity store is `src/lib/localdb/`.
 
 ## Deploy
