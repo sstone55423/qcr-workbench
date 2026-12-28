@@ -6,10 +6,8 @@ QCR Workbench peut, en option, utiliser des modèles d'IA. Selon le cadre du
 NIST AI RMF, de l'ISO/IEC 42001 et de l'EU AI Act, cette application est un
 **déployeur** de modèles tiers à usage général, et non un fournisseur : elle
 n'embarque aucun modèle et n'entraîne rien, et c'est l'utilisateur qui choisit
-chaque modèle utilisé. Pour la plupart des fournisseurs, l'utilisateur apporte
-aussi les identifiants. La seule exception est l'option gratuite du site
-hébergé, pour laquelle l'exploitant du site met à disposition un modèle tiers
-sans clé (principe 5).
+chaque modèle utilisé : un modèle qui s'exécute sur son propre appareil, ou un
+fournisseur dont il détient les identifiants.
 
 ## Principes (appliqués dans le code, pas seulement par la politique)
 
@@ -40,21 +38,15 @@ sans clé (principe 5).
    l'utilisateur — pas de proxy, pas d'intermédiaire, pas de couche de
    journalisation. Les options entièrement locales (WebLLM via WebGPU, l'IA
    intégrée de Chrome, un Ollama local) sont des options de premier rang et
-   conservent tout le contenu sur l'appareil. Le site hébergé comporte une
-   exception, qu'il faut choisir expressément : l'option gratuite et sans clé
-   Cloudflare Workers AI envoie l'invite à Cloudflare en passant par le serveur
-   du site lui-même. Ce serveur ne garde aucune copie de l'invite ni de la
-   réponse et ne journalise ni l'une ni l'autre. L'application demande à
-   l'utilisateur de le confirmer avant la première utilisation de l'option, et
-   l'exploitant du site peut la désactiver pour les visiteurs d'Europe. Aucune
-   invite, vers aucun fournisseur, ne contient le nom du propriétaire du
-   risque. Voir `DATA-PRIVACY.md`.
+   conservent tout le contenu sur l'appareil. Aucune invite ne passe par le
+   serveur de ce site : le site ne propose aucun service d'IA qui lui soit
+   propre. Aucune invite, vers aucun fournisseur, ne contient le nom du
+   propriétaire du risque. Voir `DATA-PRIVACY.md`.
 6. **Aucun réacheminement silencieux.** Le fournisseur choisi par l'utilisateur
    est utilisé, ou l'appel échoue ; l'application ne se rabat jamais sur un
    autre, de sorte qu'une invite ne peut pas partir vers un endroit que
    l'utilisateur n'a pas choisi. Sur « Auto », l'application utilise le premier
-   fournisseur que l'utilisateur a configuré, et ne choisit jamais l'option
-   gratuite de Cloudflare.
+   fournisseur que l'utilisateur a configuré.
 7. **Auditabilité.** Chaque génération IA écrit un `AuditEvent` (catégorie
    `ai`) nommant le fournisseur, de sorte qu'un réviseur puisse reconstituer ce
    qui a été assisté par l'IA.
@@ -111,11 +103,5 @@ n'a donc jamais à estimer lui-même un nombre.
   connecté dit des chiffres renvoyés par les outils.
 - **Exposition au fournisseur** : l'utilisation d'un fournisseur cloud envoie
   le texte du scénario à ce fournisseur dans le cadre de l'accord propre de
-  l'utilisateur avec celui-ci. L'option gratuite de Cloudflare ne repose sur
-  aucun accord de ce type : le texte passe par le serveur du site hébergé
-  jusqu'à Cloudflare, sous le compte de l'exploitant du site. Les contenus
-  réglementés, confidentiels ou personnels devraient utiliser les options sur
-  l'appareil.
-- **Service gratuit partagé** : l'option gratuite dispose d'un quota quotidien
-  partagé par tous les visiteurs et peut être occupée ou épuisée. Aucune partie
-  de l'analyse n'en dépend.
+  l'utilisateur avec celui-ci. Les contenus réglementés, confidentiels ou
+  personnels devraient utiliser les options sur l'appareil.

@@ -22,7 +22,7 @@ export default function Settings() {
   const [contactEmail, setContactEmail] = useState('');
   const [emailShowOnLock, setEmailShowOnLock] = useState(false);
   const [emailShowInReport, setEmailShowInReport] = useState(false);
-  const [ai, setAi] = useState({ ai_provider: 'auto', anthropic_key: '', openai_key: '', gemini_key: '', qwen_key: '', cerebras_key: '', ollama_url: '', ollama_model: '', webllm_model: '', cloudflare_ack_at: '' });
+  const [ai, setAi] = useState({ ai_provider: 'auto', anthropic_key: '', openai_key: '', gemini_key: '', qwen_key: '', cerebras_key: '', ollama_url: '', ollama_model: '', webllm_model: '' });
   const [saving, setSaving] = useState(false);
   const [autoLockMin, setAutoLockMin] = useState(() => getAutoLockMinutes());
 
@@ -51,7 +51,6 @@ export default function Settings() {
         ollama_url: s.ollama_url || '',
         ollama_model: s.ollama_model || '',
         webllm_model: s.webllm_model || '',
-        cloudflare_ack_at: s.cloudflare_ack_at || '',
       });
       setLoaded(true);
     } catch (err) {
@@ -78,8 +77,6 @@ export default function Settings() {
       ollama_url: ai.ollama_url.trim(),
       ollama_model: ai.ollama_model.trim(),
       webllm_model: ai.webllm_model || '',
-      // When the user confirmed the free option's notice; empty means not yet.
-      cloudflare_ack_at: ai.cloudflare_ack_at || '',
       });
       // Mirror the email into this store's non-secret registry entry ONLY when the
       // user opts to show it on the unlock screen (which renders before unlock).

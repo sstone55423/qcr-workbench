@@ -2,7 +2,7 @@
 
 > Übersetzung des englischen Originals (`DATA-PRIVACY.md`); die englische Fassung ist maßgeblich.
 
-Gültig ab: 2026-12-27.
+Gültig ab: 2026-12-28.
 
 Die QCR Workbench ist so konzipiert, dass **Ihre Risikodaten Ihr Gerät nicht
 verlassen können, ohne dass Sie selbst eine Aktion ausführen**. Dieses Dokument
@@ -79,36 +79,10 @@ Prüfprotokoll oder irgendetwas aus anderen Szenarien.
 | Auf dem Gerät: das integrierte WebLLM-Modell oder die in Chrome integrierte KI | Nirgendwohin. Das Modell läuft in Ihrem Browser. |
 | Lokales Ollama | An die von Ihnen eingetragene Adresse, normalerweise Ihr eigener Rechner |
 | Ihr eigener Schlüssel: Anthropic, OpenAI, Google Gemini, Alibaba Qwen, Cerebras | **Direkt von Ihrem Browser an diesen Anbieter**, authentifiziert mit Ihrem Schlüssel. Der Server dieser Website ist nicht beteiligt. |
-| Cloudflare Workers AI (kostenlos, ohne Schlüssel; nur auf der gehosteten Website) | An den Server dieser Website, der ihn an den KI-Dienst von Cloudflare weitergibt und die Antwort zurückliefert |
 
-**Die kostenlose Cloudflare-Option ist der einzige KI-Pfad, der über den Server
-dieser Website läuft.** Sie wird nur verwendet, wenn Sie sie als aktiven
-Anbieter auswählen, niemals automatisch, und vor der ersten Verwendung bittet
-die App Sie, das Folgende zu bestätigen. Bei jeder Anfrage tut der Server
-Folgendes:
-
-- Er gibt den Prompt an das Modell weiter (Llama 3.3 70B von Meta, betrieben
-  von Cloudflare) und liefert die Antwort zurück.
-- Er behält keine Kopie des Prompts oder der Antwort und schreibt keines von
-  beiden in ein Protokoll.
-- Er erhöht einen Tageszähler der Anfragen um eins; dieser besteht aus einem
-  Datum und einer Zahl und enthält nichts darüber, wer gefragt hat oder was
-  gefragt wurde.
-- Er verwendet Ihre Netzwerkadresse für einen Zähler, der etwa eine Minute
-  besteht, um Anfragespitzen zu begrenzen. Die Adresse wird nicht gespeichert.
-
-Cloudflare gibt an, diese Inhalte nicht zum Training von KI-Modellen zu
-verwenden und Prompts oder Antworten nicht aufzubewahren, sobald eine Anfrage
-beantwortet ist (siehe die Datenschutzseite zu Workers AI,
-developers.cloudflare.com/workers-ai/platform/privacy). Für diese Option haben
-Sie keine eigene Vereinbarung mit Cloudflare; **verwenden Sie sie daher nicht
-für vertrauliche, regulierte oder personenbezogene Informationen**. Nutzen Sie
-dafür eine Option auf dem Gerät oder Ihren eigenen Anbieter.
-
-Der Betreiber der Website kann diese Option für Besucher aus dem Europäischen
-Wirtschaftsraum, dem Vereinigten Königreich und der Schweiz abschalten. Wo sie
-abgeschaltet ist, weist die App darauf hin, und alle anderen Optionen
-funktionieren weiterhin.
+**Kein KI-Prompt läuft über den Server dieser Website.** Die Website bietet
+keinen eigenen KI-Dienst an und erhält daher nie einen Prompt oder eine
+Antwort.
 
 ### Modell-Downloads auf das Gerät (optional)
 
@@ -160,11 +134,9 @@ erhält. Die Website verarbeitet nur Folgendes:
 
 - **Ihre Netzwerkadresse und Ihren Browsertyp**, um die App auszuliefern. Die
   Website bewahrt keines von beiden auf.
-- **Ihre Netzwerkadresse, wenn Sie die kostenlose KI oder die entfernten Tools
-  nutzen**, um Anfragespitzen zu begrenzen. Sie wird etwa eine Minute lang
-  gezählt und dann verworfen.
-- **Den Text eines Prompts, der über die kostenlose Cloudflare-Option gesendet
-  wird**, um eine Antwort zurückzugeben. Er wird nicht aufbewahrt.
+- **Ihre Netzwerkadresse, wenn ein von Ihnen verbundener Assistent die
+  entfernten Tools nutzt**, um Anfragespitzen zu begrenzen. Sie wird etwa eine
+  Minute lang gezählt und dann verworfen.
 - **Eine E-Mail, die Sie von sich aus an die Support-Adresse senden**, um Ihnen
   zu antworten. Sie wird nur so lange aufbewahrt, wie der Austausch es
   erfordert.
@@ -174,11 +146,10 @@ Königreichs ist die Rechtsgrundlage für all dies das berechtigte Interesse des
 Betreibers, einen von Ihnen gewünschten Dienst zu erbringen und verfügbar zu
 halten (Artikel 6(1)(f)).
 
-Cloudflare, Inc. hostet die Website und betreibt das Modell der kostenlosen KI
-als Auftragsverarbeiter gemäß seinem Zusatz zur Datenverarbeitung. Niemand
-sonst erhält diese Daten. Nichts davon wird verkauft, zu Werbezwecken
-weitergegeben oder zur Profilbildung verwendet, und es wird keine Entscheidung
-über Sie auf automatisiertem Weg getroffen.
+Cloudflare, Inc. hostet die Website als Auftragsverarbeiter gemäß seinem Zusatz
+zur Datenverarbeitung. Niemand sonst erhält diese Daten. Nichts davon wird
+verkauft, zu Werbezwecken weitergegeben oder zur Profilbildung verwendet, und
+es wird keine Entscheidung über Sie auf automatisiertem Weg getroffen.
 
 Der Betreiber und Cloudflare sitzen in den Vereinigten Staaten. Cloudflare
 stützt sich auf das EU-US-Datenschutzrahmenabkommen, mit
@@ -228,8 +199,7 @@ auf Ihrem eigenen Gerät festlegen. Die App lädt sie nirgendwohin hoch.
 - Wählen Sie eine starke Passphrase; sie ist die gesamte Sicherheitsgrenze.
 - Wenn Ihre Szenarien regulierte, vertrauliche oder personenbezogene
   Informationen enthalten, verwenden Sie KI auf dem Gerät oder verzichten Sie
-  auf KI, und behandeln Sie Exporte entsprechend. Senden Sie solche Inhalte
-  nicht über die kostenlose Cloudflare-Option.
+  auf KI, und behandeln Sie Exporte entsprechend.
 - Nutzen Sie auf gemeinsam genutzten Rechnern die automatische Sperre
   (Einstellungen → Sicherheit) und sperren Sie den Tresor, wenn Sie den Platz
   verlassen.

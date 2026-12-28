@@ -58,21 +58,10 @@ npx wrangler d1 migrations apply qcr-workbench-db --local   # once, and after a 
 npm run cf:dev                                              # build + wrangler dev on :8787
 ```
 
-- D1 and the rate limits are simulated locally, but **the AI binding is the
-  real one**: every `/api/ai` call that reaches the model spends the account's
-  Workers AI allowance. Refused requests cost nothing.
-- `/api/ai` answers only same-origin browser requests. From curl, add
-  `-H 'sec-fetch-site: same-origin' -H 'content-type: application/json'`.
-- Worth probing: `/api/projects` → 404; a bare POST to `/api/ai` → 403; a
-  24,001-character prompt → 413; the 21st `/api/ai` request in a minute → 429;
-  `simulate_scenario` with 50,001 iterations → a tool error; the app's own
-  Settings → "Test AI Connection" with the Cloudflare provider selected and
-  its confirmation ticked → works.
-- The Europe switch: `npx wrangler dev --var AI_EUROPE:off`. A caller outside
-  Europe (this machine, normally) still gets through; the refusal for a
-  European caller is covered by `worker/__tests__/`, since the country comes
-  from Cloudflare and cannot be set from here.
-- The daily count: `npx wrangler d1 execute qcr-workbench-db --local --command "SELECT * FROM ai_usage"`.
+- D1 and the rate limit are simulated locally. Nothing in the Worker uses D1.
+- Worth probing: `/api/projects` → 404; `/api/ai` → 404 (the free AI relay was
+  removed in 1.5 and must stay gone); `simulate_scenario` with 50,001
+  iterations → a tool error; the 121st `/mcp` request in a minute → 429.
 
 ## Flows worth driving
 
@@ -101,8 +90,8 @@ npm run cf:dev                                              # build + wrangler d
    `/privacy` opens it directly. Inside the app both documents are under Help,
    in the active language: nine sections in the privacy statement, seven
    numbered principles in the governance notes, and no web links in either.
-7. The free AI's confirmation: Settings → Active Provider → "Cloudflare Workers
-   AI (free)" shows a tick box; "Test AI Connection" stays disabled until it is
-   ticked. Nothing may be sent to `/api/ai` before that.
+7. No relay: Settings → Active Provider lists no Cloudflare option, and with
+   the network panel open no AI action sends a request to this site's own
+   address. Cloud providers are called at their own addresses.
 
 Watch `page.on('pageerror')` / console errors — the app should produce none.

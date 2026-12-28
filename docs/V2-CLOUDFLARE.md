@@ -69,20 +69,22 @@ npm run cf:deploy           # builds + wrangler deploy
 ```
 
 Deploying a change that adds a migration: apply the migration first
-(`npm run d1:apply:remote`), then deploy. The free AI route counts its daily
-requests in D1 (`migrations/0002_ai_usage.sql`) and refuses to run without that
-table.
+(`npm run d1:apply:remote`), then deploy. Nothing in the Worker uses D1 today:
+the database is bound but dormant.
 
 The public endpoints and their limits are described in `SECURITY.md`. In local
-development the D1 database and the rate limits are simulated, but **the AI
-binding is always the real one**: `/api/ai` calls made against `npm run cf:dev`
-spend the account's Workers AI allowance.
+development the D1 database and the rate limit are simulated.
+
+The Worker has no AI route. It relayed a free hosted model (`/api/ai` →
+Workers AI) until app version 1.5, when that was removed: a relay puts user
+text on the server, which the Zero-Custody pattern forbids
+(`docs/whitepaper-zero-custody.md`).
 
 ## Open decisions
 
 - **Auth**: Cloudflare Access (assumed) vs. custom. Access = zero code, but needs
   a Zero Trust policy on the deployed hostname.
-- **AI provider**: Workers AI (fully in-network, free tier) vs. AI Gateway →
-  Anthropic BYOK (higher quality). Gateway supports both with failover.
+- **AI provider**: decided 2026-12-28 — none on the server. AI stays on the
+  device or goes straight from the browser to the user's own provider.
 - **Encryption**: v1's zero-knowledge vault is gone. If any field must stay
   client-encrypted (e.g. AI keys), decide per-field before Phase 2.

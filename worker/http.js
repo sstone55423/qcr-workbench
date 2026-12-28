@@ -15,8 +15,7 @@ export const json = (data, init = {}) =>
     },
   });
 
-// `code` is a stable machine-readable reason. The app translates the codes it
-// knows (src/lib/ai.js); `error` is the English fallback for everything else.
+// `code` is an optional stable machine-readable reason; `error` is the message.
 export const fail = (status, message, { code, headers } = {}) =>
   json(code ? { error: message, code } : { error: message }, { status, headers });
 
@@ -52,22 +51,6 @@ export async function readJson(request, maxBytes) {
   } catch {
     return { error: 'invalid' };
   }
-}
-
-export const isJsonRequest = (request) =>
-  (request.headers.get('content-type') || '').toLowerCase().startsWith('application/json');
-
-// True when the browser says the request came from this site's own pages.
-// Browsers set Sec-Fetch-Site themselves and page script cannot change it;
-// Origin is the fallback for the few that do not send it. This stops OTHER
-// websites from spending this service through their visitors' browsers. It is
-// not authentication: a script outside a browser can send any header it likes,
-// which is why the rate limit and the daily allowance exist as well.
-export function isSameOrigin(request, url) {
-  const site = request.headers.get('sec-fetch-site');
-  if (site) return site === 'same-origin';
-  const origin = request.headers.get('origin');
-  return origin !== null && origin === url.origin;
 }
 
 // The caller's address as a rate-limit key. Cloudflare sets CF-Connecting-IP

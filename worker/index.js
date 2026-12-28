@@ -1,21 +1,24 @@
 // QCR Workbench v2 Worker.
 //
-// Serves the built React SPA through the Static Assets binding, plus three
+// Serves the built React SPA through the Static Assets binding, plus two
 // small public endpoints. run_worker_first (wrangler.jsonc) sends every
 // request here; anything that is not one of the endpoints goes straight to
 // the assets, with SPA fallback to index.html.
 //
 //   /api/health  liveness check
-//   /api/ai      the free, keyless AI provider       → worker/ai.js
 //   /mcp         the public calculation tools (MCP)  → worker/mcp.js
 //
 // There is no login and no server-side user data: projects stay in the
 // browser's encrypted vault. Because the endpoints are open to anyone, each
-// one bounds its own work — see worker/http.js and the files above. The
+// one bounds its own work — see worker/http.js and the file above. The
 // D1-backed /api/projects API is switched off (worker/projects.js says why).
+//
+// There is deliberately no AI route. Until app version 1.5 the Worker relayed
+// prompts to a free hosted model at /api/ai; that put user text on this server,
+// which the app's design forbids, so it was removed. Do not add a route that
+// receives what a user types.
 
 import { handleMcp } from './mcp.js';
-import { handleAi } from './ai.js';
 import { fail, json } from './http.js';
 
 // /mcp is a public, no-auth MCP server. MCP connectors (Claude Desktop /
@@ -44,7 +47,7 @@ export default {
     try {
       // Remote MCP endpoint (stateless JSON-RPC over HTTP).
       if (!isApi) return await handleMcp(request, env);
-      return await handleApi(request, env, url);
+      return await handleApi(url);
     } catch (err) {
       // The detail goes to the Worker's logs; the caller gets no internals.
       console.error(JSON.stringify({
@@ -55,11 +58,10 @@ export default {
   },
 };
 
-async function handleApi(request, env, url) {
+async function handleApi(url) {
   if (url.pathname === '/api/health') {
     return json({ ok: true, service: 'qcr-workbench-v2', time: new Date().toISOString() });
   }
-  if (url.pathname === '/api/ai') return handleAi(request, env, url);
-  // Includes /api/projects: that API is parked, not routed.
+  // Includes /api/projects (parked, not routed) and /api/ai (removed in 1.5).
   return fail(404, 'unknown endpoint');
 }
