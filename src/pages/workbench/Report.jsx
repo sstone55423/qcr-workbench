@@ -9,7 +9,9 @@ import { expectedLoss } from '@/lib/qcr/fair';
 import { compareTreatment } from '@/lib/qcr/treatments';
 import { toleranceStatus } from '@/lib/qcr/tolerance';
 import { executiveSummary } from '@/lib/qcr/reporting';
-import { currentSimulation, hasOutdatedSimulation } from '@/lib/qcr/simulation';
+import { currentSimulation, hasOutdatedSimulation, agreementWithAle } from '@/lib/qcr/simulation';
+import { fairNumbersEqual } from '@/lib/qcr/scenarioStore';
+import { findSampleById } from '@/data/sampleLibraries';
 import { narrativeIsStale } from '@/lib/qcr/aiFeatures';
 import { downloadText } from '@/lib/download';
 import { logAudit } from '@/lib/auditLog';
@@ -52,7 +54,16 @@ export default function Report() {
   // it stays out of the exported report until it is redrafted (the panel
   // still shows it, flagged).
   const narrative = narrativeIsStale(scenario) ? null : scenario.ai_narrative;
-  const markdown = executiveSummary(scenario, expected, simulation, selected?.comparison || null, narrative, t, tolerance);
+  const sample = scenario.sample_id ? findSampleById(scenario.sample_id) : null;
+  const details = {
+    sample: !scenario.sample_id ? null
+      : sample && fairNumbersEqual(sample.fair, scenario.fair) ? 'untouched' : 'edited',
+    project: currentProject?.name || null,
+    run: saved ? { ...saved.params, date: new Date(saved.computed_at).toLocaleString() } : null,
+    agreement: simulation ? agreementWithAle(simulation, expected.ale) : null,
+    treatment: selected?.treatment || null,
+  };
+  const markdown = executiveSummary(scenario, expected, simulation, selected?.comparison || null, narrative, t, tolerance, details);
 
   const handleDownload = () => {
     downloadText(`${scenario.sample_id || scenario.id}-risk-report.md`, markdown, 'text/markdown');

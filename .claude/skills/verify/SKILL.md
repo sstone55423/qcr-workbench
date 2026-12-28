@@ -44,7 +44,8 @@ Critical gotchas:
   the ALE to within sampling error, and the two must agree; no-loss
   probability 75.2% (a little above exp(−LEF) = 74.6%, as it should be when
   the event rate is itself uncertain); median $0; 95th percentile $3,357,320.
-- Default treatment (cost 150k; reductions 15/35/20/10%): residual ALE
+- Treatment with cost 150k and reductions 15/35/20/10% (typed in; the form
+  starts at zero): residual ALE
   $276,000, net benefit $185,275, ROC 124%.
 
 ## The Worker (`worker/`)

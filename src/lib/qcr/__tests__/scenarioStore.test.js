@@ -194,10 +194,13 @@ describe('estimate rationale (documentation-only fair edits)', () => {
 describe('audit trail', () => {
   it('persists language-neutral message keys and params, not rendered text', async () => {
     await createScenario(project.id, { name: 'Audited', fair: fair() });
-    await new Promise((resolve) => setTimeout(resolve, 0)); // logAudit is fire-and-forget
-    const events = await db.entities.AuditEvent.filter({ project_id: project.id });
-    const created = events.find((e) => e.message_key === 'auditMsg.scenarioCreated');
-    expect(created).toBeTruthy();
+    // logAudit is fire-and-forget: wait for the entry, not for a fixed delay.
+    const created = await vi.waitFor(async () => {
+      const events = await db.entities.AuditEvent.filter({ project_id: project.id });
+      const found = events.find((e) => e.message_key === 'auditMsg.scenarioCreated');
+      expect(found).toBeTruthy();
+      return found;
+    });
     expect(created.category).toBe('scenario');
     expect(created.message_params).toEqual({ name: 'Audited' });
     expect(created.details).toBeUndefined();

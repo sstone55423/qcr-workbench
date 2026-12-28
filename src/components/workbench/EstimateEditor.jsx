@@ -120,7 +120,10 @@ export default function EstimateEditor({ labelKey, helpKey, estimate, onChange, 
       )}
       <div className="mt-3">
         <label className="text-xs text-muted-foreground mb-1 block">{t('assumptions.rationaleLabel')}</label>
-        <Input
+        <textarea
+          rows={2}
+          aria-label={t('assumptions.rationaleLabel')}
+          className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring [field-sizing:content]"
           value={estimate.rationale || ''}
           onChange={(e) => onChange({ ...estimate, rationale: e.target.value })}
           placeholder={t('assumptions.rationalePlaceholder')}

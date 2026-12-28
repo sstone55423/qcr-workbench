@@ -62,6 +62,28 @@ test('vault → sample library → workbench reference numbers hold', async ({ p
   await expect(page.getByText(SIMULATED_MEAN).first()).toBeVisible();
   await expect(page.getByText(NO_LOSS_PROBABILITY).first()).toBeVisible();
 
+  await expect(page.getByText(/agrees with the calculated annualized loss/)).toBeVisible();
+
+  // 8. A treatment uses only what the user entered: one slider moved to 50%
+  //    must cut the ALE exactly in half.
+  await page.getByRole('link', { name: /^6\s*Treatments$/ }).click();
+  await page.getByRole('button', { name: 'New treatment' }).first().click();
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('input').first().fill('Half vulnerability');
+  await dialog.getByRole('slider').nth(1).focus();
+  for (let i = 0; i < 5; i++) await page.keyboard.press('PageUp');
+  await dialog.getByRole('button', { name: /Compare/ }).click();
+  await expect(page.getByText('$305,637').first()).toBeVisible();
+
+  // 9. The report stands alone: sample label, inputs, run and treatment detail.
+  await page.getByRole('link', { name: /^7\s*Report$/ }).click();
+  const report = page.locator('.print-report');
+  await expect(report.getByText(/Built-in sample/)).toBeVisible();
+  await expect(report.getByText(/20,000 iterations, seed 42/)).toBeVisible();
+  await expect(report.getByRole('cell', { name: '65%', exact: true })).toBeVisible();
+  await expect(report.getByRole('row', { name: /Vulnerability reduction 50%/ })).toBeVisible();
+  await expect(report.getByRole('row', { name: /Threat frequency reduction 0%/ })).toBeVisible();
+
   // The app should surface no uncaught errors across the whole flow.
   expect(pageErrors).toEqual([]);
 });
