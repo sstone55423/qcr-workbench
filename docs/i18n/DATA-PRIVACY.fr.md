@@ -2,14 +2,22 @@
 
 > Traduction de l'original anglais (`DATA-PRIVACY.md`) ; la version anglaise fait foi.
 
+Date d'entrée en vigueur : 2026-12-27.
+
 QCR Workbench est conçu pour que **vos données de risque ne puissent pas quitter
-votre appareil sans une action de votre part**. Ce document est l'inventaire
-complet des emplacements où résident les données et de tous les chemins qu'elles
-peuvent emprunter.
+votre appareil sans une action de votre part**. Ce document est la déclaration
+de confidentialité du site : l'inventaire complet des emplacements où résident
+les données et de tous les chemins qu'elles peuvent emprunter.
 
 Il décrit l'application telle qu'elle est hébergée sur qcr-workbench.org. Une
 copie hébergée ailleurs fonctionne de la même façon dans votre navigateur, mais
 ce que son hébergeur enregistre dépend de cet hébergeur.
+
+## Qui est responsable
+
+QCR Workbench et le site qcr-workbench.org sont exploités par Scott Thomas
+Stone, aux États-Unis. Pour toute question ou demande relative à la
+confidentialité, écrivez à support@qcr-workbench.org.
 
 ## Où résident les données
 
@@ -62,11 +70,11 @@ que vous avez choisi. Elle ne bascule jamais d'elle-même vers un autre
 fournisseur.
 
 L'invite contient du texte du scénario et des chiffres déjà calculés : le nom,
-la description, l'actif, la menace, l'effet et le propriétaire du scénario ;
-ses hypothèses ; les résultats calculés (perte attendue, statistiques de
-simulation, économie des traitements) ; et les noms de ses traitements. Elle ne
-contient jamais votre phrase secrète, vos clés d'API, votre journal d'audit ni
-quoi que ce soit provenant d'autres scénarios.
+la description, l'actif, la menace et l'effet du scénario ; ses hypothèses ;
+les résultats calculés (perte attendue, statistiques de simulation, économie
+des traitements) ; et les noms de ses traitements. Elle ne contient jamais le
+nom du propriétaire du risque, votre phrase secrète, vos clés d'API, votre
+journal d'audit ni quoi que ce soit provenant d'autres scénarios.
 
 | Fournisseur choisi | Où va l'invite |
 |---|---|
@@ -77,7 +85,9 @@ quoi que ce soit provenant d'autres scénarios.
 
 **L'option gratuite de Cloudflare est le seul chemin IA qui passe par le
 serveur de ce site.** Elle n'est utilisée que si vous la sélectionnez comme
-fournisseur actif, jamais automatiquement. Pour chaque requête, le serveur :
+fournisseur actif, jamais automatiquement, et avant sa première utilisation
+l'application vous demande de confirmer ce qui suit. Pour chaque requête, le
+serveur :
 
 - transmet l'invite au modèle (Llama 3.3 70B de Meta, exécuté par Cloudflare)
   et renvoie la réponse ;
@@ -95,6 +105,11 @@ developers.cloudflare.com/workers-ai/platform/privacy). Vous n'avez aucun
 accord propre avec Cloudflare pour cette option : **ne l'utilisez donc pas pour
 des informations confidentielles, réglementées ou personnelles**. Utilisez pour
 cela une option sur l'appareil ou votre propre fournisseur.
+
+L'exploitant du site peut désactiver cette option pour les visiteurs de
+l'Espace économique européen, du Royaume-Uni et de la Suisse. Là où elle est
+désactivée, l'application le signale, et toutes les autres options continuent
+de fonctionner.
 
 ### Téléchargements de modèles sur l'appareil (facultatif)
 
@@ -138,6 +153,59 @@ d'erreurs qui lui soit propre. Les polices de l'interface (Inter, Source Serif
 4) sont **hébergées dans le bundle** : la page n'adresse donc aucune requête à
 Google Fonts ni à un autre tiers.
 
+## Les données personnelles que ce site traite
+
+Vos données de risque ne figurent pas sur cette liste, car le site ne les
+reçoit jamais. Le site ne traite que ceci :
+
+- **Votre adresse réseau et le type de votre navigateur**, pour fournir
+  l'application. Le site ne conserve ni l'une ni l'autre.
+- **Votre adresse réseau, lorsque vous utilisez l'IA gratuite ou les outils
+  distants**, pour limiter les rafales. Elle est comptée pendant environ une
+  minute, puis abandonnée.
+- **Le texte d'une invite envoyée par l'option gratuite de Cloudflare**, pour
+  renvoyer une réponse. Il n'est pas conservé.
+- **Un e-mail que vous choisissez d'envoyer à l'adresse d'assistance**, pour
+  vous répondre. Il n'est conservé que le temps nécessaire à l'échange.
+
+Selon le règlement général sur la protection des données (RGPD) de l'UE et du
+Royaume-Uni, la base juridique de tout cela est l'intérêt légitime de
+l'exploitant à fournir un service que vous avez demandé et à le maintenir
+disponible (article 6(1)(f)).
+
+Cloudflare, Inc. héberge le site et exécute le modèle de l'IA gratuite, en
+tant que sous-traitant, conformément à son addendum de traitement des données.
+Personne d'autre ne reçoit ces données. Aucune n'est vendue, partagée à des
+fins publicitaires ni utilisée pour établir votre profil, et aucune décision
+vous concernant n'est prise par des moyens automatisés.
+
+L'exploitant et Cloudflare se trouvent aux États-Unis. Cloudflare s'appuie sur
+le cadre de protection des données UE–États-Unis, avec les clauses
+contractuelles types comme solution de repli.
+
+## Vos droits
+
+Selon le RGPD, vous pouvez demander une copie de vos données personnelles,
+demander leur rectification ou leur effacement, demander la limitation de leur
+utilisation ou vous opposer à leur utilisation. Vous pouvez aussi introduire
+une réclamation auprès de l'autorité de protection des données de votre lieu de
+résidence. Comme le site ne conserve rien qui vous identifie, il n'y a
+normalement rien à remettre, à rectifier ou à effacer, mais toute demande
+envoyée à l'adresse ci-dessus reçoit une réponse dans un délai d'un mois.
+
+L'application n'est pas destinée aux enfants de moins de 16 ans et ne demande
+l'âge de personne.
+
+## Californie
+
+Le site ne vend pas d'informations personnelles et ne les partage pas à des
+fins publicitaires. Par l'application, il ne collecte aucune information
+permettant de vous identifier : ni noms, ni adresses e-mail, ni comptes. Il ne
+vous suit ni dans le temps ni sur d'autres sites ; un signal « Do Not Track »
+ou Global Privacy Control ne change donc rien : il n'y a rien à désactiver.
+Aucun tiers ne collecte d'informations sur votre activité par l'intermédiaire
+de ce site.
+
 ## Sauvegardes et exports
 
 Les sauvegardes et les exports sont des fichiers écrits à l'endroit que vous
@@ -166,6 +234,13 @@ part.
   gratuite de Cloudflare.
 - Sur les machines partagées, utilisez le verrouillage automatique
   (Paramètres → Sécurité) et verrouillez le coffre lorsque vous vous absentez.
+
+## Modifications de cette déclaration
+
+La déclaration en vigueur est toujours celle qui est affichée ici et à
+l'adresse qcr-workbench.org/privacy. Lorsqu'elle change d'une manière qui
+compte, la date d'entrée en vigueur indiquée en haut change, et la
+modification est consignée dans l'historique public du projet sur GitHub.
 
 Pour les détails d'ingénierie de sécurité (CSP, paramètres cryptographiques,
 cadrage réglementaire), voir `SECURITY.md`.

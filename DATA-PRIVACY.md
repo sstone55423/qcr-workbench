@@ -1,12 +1,20 @@
 # Data Privacy
 
+Effective date: 2026-12-27.
+
 QCR Workbench is designed so that **your risk data cannot leave your device
-without an action you take**. This document is the complete inventory of where
-data lives and every path it can travel.
+without an action you take**. This document is the site's privacy statement:
+the complete inventory of where data lives and every path it can travel.
 
 It describes the app as hosted at qcr-workbench.org. A copy hosted somewhere
 else works the same way in your browser, but what its host records is up to
 that host.
+
+## Who is responsible
+
+QCR Workbench and the site qcr-workbench.org are operated by Scott Thomas
+Stone, in the United States. For any privacy question or request, write to
+support@qcr-workbench.org.
 
 ## Where data lives
 
@@ -54,10 +62,10 @@ prompt to the one provider you chose. It never switches to another provider on
 its own.
 
 The prompt holds scenario text and already-computed figures: the scenario's
-name, description, asset, threat, effect and owner; its assumptions; the
-computed results (expected loss, simulation statistics, treatment economics);
-and the names of its treatments. It never holds your passphrase, your API keys,
-your audit trail or anything from other scenarios.
+name, description, asset, threat and effect; its assumptions; the computed
+results (expected loss, simulation statistics, treatment economics); and the
+names of its treatments. It never holds the risk owner's name, your passphrase,
+your API keys, your audit trail or anything from other scenarios.
 
 | Provider you chose | Where the prompt goes |
 |---|---|
@@ -68,7 +76,8 @@ your audit trail or anything from other scenarios.
 
 **The free Cloudflare option is the only AI path that goes through this site's
 server.** It is used only when you select it as the active provider, never
-automatically. For each request the server:
+automatically, and the app asks you to confirm what follows before its first
+use. For each request the server:
 
 - passes the prompt to the model (Meta's Llama 3.3 70B, run by Cloudflare) and
   returns the answer;
@@ -84,6 +93,10 @@ privacy page, developers.cloudflare.com/workers-ai/platform/privacy). You have
 no agreement of your own with Cloudflare for this option, so **do not use it
 for confidential, regulated or personal information**. Use an on-device option
 or your own provider for that.
+
+The site's operator can switch this option off for visitors in the European
+Economic Area, the United Kingdom and Switzerland. Where it is off, the app
+says so, and every other option still works.
 
 ### On-device model downloads (optional)
 
@@ -120,6 +133,53 @@ The app has no telemetry, no analytics, no advertising and no error reporting
 of its own. The UI fonts (Inter, Source Serif 4) are **self-hosted** in the
 bundle, so the page makes no request to Google Fonts or any other third party.
 
+## The personal data this site handles
+
+Your risk data is not on this list, because the site never receives it. The
+site handles only this:
+
+- **Your network address and browser type**, to deliver the app. The site
+  keeps neither.
+- **Your network address, when you use the free AI or the remote tools**, to
+  limit bursts. It is counted for about a minute and then dropped.
+- **The text of a prompt sent through the free Cloudflare option**, to return
+  an answer. It is not kept.
+- **An email you choose to send to the support address**, to answer you. It is
+  kept only as long as the exchange needs.
+
+Under the EU and UK General Data Protection Regulation (GDPR), the legal basis
+for all of this is the operator's legitimate interest in providing a service
+you asked for and keeping it available (Article 6(1)(f)).
+
+Cloudflare, Inc. hosts the site and runs the free AI model, as a processor
+under its data processing addendum. No one else receives this data. None of it
+is sold, shared for advertising or used to profile you, and no decision about
+you is made by automated means.
+
+The operator and Cloudflare are in the United States. Cloudflare relies on the
+EU–US Data Privacy Framework, with standard contractual clauses as the
+fallback.
+
+## Your rights
+
+Under the GDPR you can ask for a copy of your personal data, ask for it to be
+corrected or deleted, ask for its use to be restricted, or object to its use.
+You can also complain to the data protection authority where you live. Because
+the site keeps nothing that identifies you, there is normally nothing to hand
+over, correct or delete, but every request sent to the address above gets an
+answer within one month.
+
+The app is not meant for children under 16 and asks for no one's age.
+
+## California
+
+The site does not sell personal information and does not share it for
+advertising. Through the app it collects no personally identifiable
+information: no names, no email addresses, no accounts. It does not track you
+over time or across other sites, so a "Do Not Track" or Global Privacy Control
+signal changes nothing: there is nothing to switch off. No other party collects
+information about your activity through this site.
+
 ## Backups and exports
 
 Backups and exports are files written where you choose on your own device. The
@@ -142,6 +202,13 @@ app uploads them nowhere.
   content through the free Cloudflare option.
 - On shared machines, use the auto-lock (Settings → Security) and lock the
   vault when stepping away.
+
+## Changes to this statement
+
+The current statement is always the one shown here and at
+qcr-workbench.org/privacy. When it changes in a way that matters, the effective
+date at the top changes, and the change is recorded in the project's public
+history on GitHub.
 
 For the security engineering details (CSP, crypto parameters, regulatory
 framing), see `SECURITY.md`.

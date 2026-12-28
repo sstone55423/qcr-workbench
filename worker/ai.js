@@ -24,6 +24,12 @@
 //
 // Prompts and answers are never logged or stored. The daily count is a date
 // and a number (migrations/0002_ai_usage.sql).
+//
+// One more switch is about privacy law, not cost: AI_EUROPE (wrangler.jsonc).
+// Set to "off", the route refuses callers whose apparent country is in the
+// European Economic Area, the United Kingdom or Switzerland, for an operator
+// who would rather not handle prompts from there at all. Every other AI
+// provider still works for those callers, because none of them comes here.
 
 import { fail, json, readJson, isJsonRequest, isSameOrigin, withinRateLimit } from './http.js';
 
@@ -48,10 +54,33 @@ export const MAX_OUTPUT_TOKENS = 2_048;
 // AI_DAILY_LIMIT is not set in wrangler.jsonc.
 export const DEFAULT_DAILY_LIMIT = 300;
 
+// The 27 EU member states, the rest of the EEA (Iceland, Liechtenstein,
+// Norway), the United Kingdom and Switzerland, plus the parts of EU states
+// that have a country code of their own (Åland and the French overseas
+// departments). Cloudflare reports the caller's country as request.cf.country
+// and flags EU members with request.cf.isEUCountry; both are checked, so a
+// state joining the EU is covered before this list is updated.
+const EUROPE = new Set([
+  'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE',
+  'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE',
+  'IS', 'LI', 'NO', 'GB', 'CH',
+  'AX', 'GF', 'GP', 'MQ', 'RE', 'YT', 'MF',
+]);
+
+// A caller whose country is unknown is let through: the switch narrows where
+// the service is offered, it is not an access control.
+export function inEurope(request) {
+  const cf = request.cf || {};
+  return cf.isEUCountry === '1' || EUROPE.has(String(cf.country || '').toUpperCase());
+}
+
+const europeIsOff = (env) => String(env.AI_EUROPE ?? 'on').trim().toLowerCase() === 'off';
+
 // English fallbacks. The app shows its own translation of each `code`.
 const REFUSALS = {
   origin: [403, 'This AI service only answers the QCR Workbench app itself.'],
   content_type: [415, 'Send the request as application/json.'],
+  region: [451, 'The free AI is not offered where you are. Choose another AI provider in Settings.'],
   off: [503, 'The free AI is switched off. Choose another AI provider in Settings.'],
   busy: [429, 'The free AI is busy. Wait a minute and try again.'],
   too_long: [413, 'This request is too long for the free AI. Shorten the scenario description or assumptions, or choose another AI provider in Settings.'],
@@ -94,6 +123,9 @@ export async function handleAi(request, env, url) {
 
   const limit = dailyLimit(env);
   if (limit === 0) return refuse('off');
+  // Before the body is read: a prompt from a place the service is not offered
+  // in should not be taken in at all.
+  if (europeIsOff(env) && inEurope(request)) return refuse('region');
   if (!(await withinRateLimit(env.AI_LIMITER, request))) return refuse('busy', { 'retry-after': '60' });
 
   const body = await readJson(request, MAX_BODY_BYTES);

@@ -2,14 +2,22 @@
 
 > Übersetzung des englischen Originals (`DATA-PRIVACY.md`); die englische Fassung ist maßgeblich.
 
+Gültig ab: 2026-12-27.
+
 Die QCR Workbench ist so konzipiert, dass **Ihre Risikodaten Ihr Gerät nicht
 verlassen können, ohne dass Sie selbst eine Aktion ausführen**. Dieses Dokument
-ist die vollständige Bestandsaufnahme, wo Daten liegen und über welche Wege sie
-übertragen werden können.
+ist die Datenschutzerklärung der Website: die vollständige Bestandsaufnahme, wo
+Daten liegen und über welche Wege sie übertragen werden können.
 
 Es beschreibt die App, wie sie unter qcr-workbench.org gehostet wird. Eine
 anderswo gehostete Kopie funktioniert in Ihrem Browser genauso; was deren Host
 aufzeichnet, liegt jedoch bei diesem Host.
+
+## Wer verantwortlich ist
+
+Die QCR Workbench und die Website qcr-workbench.org werden von Scott Thomas
+Stone in den Vereinigten Staaten betrieben. Bei Fragen oder Anliegen zum
+Datenschutz schreiben Sie an support@qcr-workbench.org.
 
 ## Wo Daten liegen
 
@@ -60,11 +68,11 @@ anklicken, sendet die App einen einzigen Prompt an den einen Anbieter, den Sie
 gewählt haben. Sie wechselt nie von sich aus zu einem anderen Anbieter.
 
 Der Prompt enthält Szenariotext und bereits berechnete Zahlen: Name,
-Beschreibung, Asset, Bedrohung, Auswirkung und Verantwortlichen des Szenarios;
-seine Annahmen; die berechneten Ergebnisse (erwarteter Verlust,
-Simulationsstatistiken, Maßnahmenökonomie); und die Namen seiner Maßnahmen. Er
-enthält nie Ihre Passphrase, Ihre API-Schlüssel, Ihr Prüfprotokoll oder
-irgendetwas aus anderen Szenarien.
+Beschreibung, Asset, Bedrohung und Auswirkung des Szenarios; seine Annahmen;
+die berechneten Ergebnisse (erwarteter Verlust, Simulationsstatistiken,
+Maßnahmenökonomie); und die Namen seiner Maßnahmen. Er enthält nie den Namen
+des Risikoverantwortlichen, Ihre Passphrase, Ihre API-Schlüssel, Ihr
+Prüfprotokoll oder irgendetwas aus anderen Szenarien.
 
 | Gewählter Anbieter | Wohin der Prompt geht |
 |---|---|
@@ -75,7 +83,8 @@ irgendetwas aus anderen Szenarien.
 
 **Die kostenlose Cloudflare-Option ist der einzige KI-Pfad, der über den Server
 dieser Website läuft.** Sie wird nur verwendet, wenn Sie sie als aktiven
-Anbieter auswählen, niemals automatisch. Bei jeder Anfrage tut der Server
+Anbieter auswählen, niemals automatisch, und vor der ersten Verwendung bittet
+die App Sie, das Folgende zu bestätigen. Bei jeder Anfrage tut der Server
 Folgendes:
 
 - Er gibt den Prompt an das Modell weiter (Llama 3.3 70B von Meta, betrieben
@@ -95,6 +104,11 @@ developers.cloudflare.com/workers-ai/platform/privacy). Für diese Option haben
 Sie keine eigene Vereinbarung mit Cloudflare; **verwenden Sie sie daher nicht
 für vertrauliche, regulierte oder personenbezogene Informationen**. Nutzen Sie
 dafür eine Option auf dem Gerät oder Ihren eigenen Anbieter.
+
+Der Betreiber der Website kann diese Option für Besucher aus dem Europäischen
+Wirtschaftsraum, dem Vereinigten Königreich und der Schweiz abschalten. Wo sie
+abgeschaltet ist, weist die App darauf hin, und alle anderen Optionen
+funktionieren weiterhin.
 
 ### Modell-Downloads auf das Gerät (optional)
 
@@ -139,6 +153,60 @@ Fehlerberichte. Die UI-Schriftarten (Inter, Source Serif 4) sind im Bundle
 **selbst gehostet**; die Seite stellt also keine Anfrage an Google Fonts oder
 einen anderen Dritten.
 
+## Die personenbezogenen Daten, die diese Website verarbeitet
+
+Ihre Risikodaten stehen nicht auf dieser Liste, weil die Website sie nie
+erhält. Die Website verarbeitet nur Folgendes:
+
+- **Ihre Netzwerkadresse und Ihren Browsertyp**, um die App auszuliefern. Die
+  Website bewahrt keines von beiden auf.
+- **Ihre Netzwerkadresse, wenn Sie die kostenlose KI oder die entfernten Tools
+  nutzen**, um Anfragespitzen zu begrenzen. Sie wird etwa eine Minute lang
+  gezählt und dann verworfen.
+- **Den Text eines Prompts, der über die kostenlose Cloudflare-Option gesendet
+  wird**, um eine Antwort zurückzugeben. Er wird nicht aufbewahrt.
+- **Eine E-Mail, die Sie von sich aus an die Support-Adresse senden**, um Ihnen
+  zu antworten. Sie wird nur so lange aufbewahrt, wie der Austausch es
+  erfordert.
+
+Nach der Datenschutz-Grundverordnung (DSGVO) der EU und des Vereinigten
+Königreichs ist die Rechtsgrundlage für all dies das berechtigte Interesse des
+Betreibers, einen von Ihnen gewünschten Dienst zu erbringen und verfügbar zu
+halten (Artikel 6(1)(f)).
+
+Cloudflare, Inc. hostet die Website und betreibt das Modell der kostenlosen KI
+als Auftragsverarbeiter gemäß seinem Zusatz zur Datenverarbeitung. Niemand
+sonst erhält diese Daten. Nichts davon wird verkauft, zu Werbezwecken
+weitergegeben oder zur Profilbildung verwendet, und es wird keine Entscheidung
+über Sie auf automatisiertem Weg getroffen.
+
+Der Betreiber und Cloudflare sitzen in den Vereinigten Staaten. Cloudflare
+stützt sich auf das EU-US-Datenschutzrahmenabkommen, mit
+Standardvertragsklauseln als Rückfalllösung.
+
+## Ihre Rechte
+
+Nach der DSGVO können Sie eine Kopie Ihrer personenbezogenen Daten verlangen,
+deren Berichtigung oder Löschung verlangen, die Einschränkung ihrer Verwendung
+verlangen oder ihrer Verwendung widersprechen. Sie können sich außerdem bei der
+Datenschutzbehörde an Ihrem Wohnort beschweren. Da die Website nichts
+aufbewahrt, was Sie identifiziert, gibt es in der Regel nichts herauszugeben,
+zu berichtigen oder zu löschen; jede Anfrage an die oben genannte Adresse wird
+aber innerhalb eines Monats beantwortet.
+
+Die App ist nicht für Kinder unter 16 Jahren bestimmt und fragt niemanden nach
+dem Alter.
+
+## Kalifornien
+
+Die Website verkauft keine personenbezogenen Informationen und gibt sie nicht
+zu Werbezwecken weiter. Über die App erhebt sie keine personenbezogenen
+Angaben: keine Namen, keine E-Mail-Adressen, keine Konten. Sie verfolgt Sie
+weder über die Zeit noch über andere Websites hinweg; ein „Do Not Track“- oder
+Global-Privacy-Control-Signal ändert daher nichts: Es gibt nichts abzuschalten.
+Keine andere Partei erhebt über diese Website Informationen über Ihre
+Aktivität.
+
 ## Sicherungen und Exporte
 
 Sicherungen und Exporte sind Dateien, die dort geschrieben werden, wo Sie es
@@ -165,6 +233,13 @@ auf Ihrem eigenen Gerät festlegen. Die App lädt sie nirgendwohin hoch.
 - Nutzen Sie auf gemeinsam genutzten Rechnern die automatische Sperre
   (Einstellungen → Sicherheit) und sperren Sie den Tresor, wenn Sie den Platz
   verlassen.
+
+## Änderungen dieser Erklärung
+
+Die aktuelle Erklärung ist immer die, die hier und unter
+qcr-workbench.org/privacy angezeigt wird. Ändert sie sich in einer Weise, die
+von Belang ist, ändert sich das Datum „Gültig ab“ oben, und die Änderung wird
+in der öffentlichen Historie des Projekts auf GitHub festgehalten.
 
 Die sicherheitstechnischen Details (CSP, Kryptografie-Parameter, regulatorische
 Einordnung) finden Sie in `SECURITY.md`.

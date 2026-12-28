@@ -2,13 +2,22 @@
 
 > Traducción del original en inglés (`DATA-PRIVACY.md`); la versión en inglés es la autoritativa.
 
+Fecha de entrada en vigor: 2026-12-27.
+
 QCR Workbench está diseñado para que **tus datos de riesgo no puedan salir de
-tu dispositivo sin una acción tuya**. Este documento es el inventario completo
-de dónde viven los datos y de cada ruta por la que pueden viajar.
+tu dispositivo sin una acción tuya**. Este documento es la declaración de
+privacidad del sitio: el inventario completo de dónde viven los datos y de cada
+ruta por la que pueden viajar.
 
 Describe la app tal como está alojada en qcr-workbench.org. Una copia alojada
 en otro lugar funciona igual en tu navegador, pero lo que registre su servidor
 depende de quien la aloje.
+
+## Quién es responsable
+
+QCR Workbench y el sitio qcr-workbench.org están operados por Scott Thomas
+Stone, en Estados Unidos. Para cualquier consulta o solicitud sobre privacidad,
+escribe a support@qcr-workbench.org.
 
 ## Dónde viven los datos
 
@@ -59,11 +68,11 @@ la app envía un único prompt al único proveedor que elegiste. Nunca cambia a
 otro proveedor por su cuenta.
 
 El prompt contiene texto del escenario y cifras ya calculadas: el nombre, la
-descripción, el activo, la amenaza, el efecto y el responsable del escenario;
-sus supuestos; los resultados calculados (pérdida esperada, estadísticas de la
-simulación, economía de los tratamientos); y los nombres de sus tratamientos.
-Nunca contiene tu contraseña, tus claves de API, tu registro de auditoría ni
-nada de otros escenarios.
+descripción, el activo, la amenaza y el efecto del escenario; sus supuestos;
+los resultados calculados (pérdida esperada, estadísticas de la simulación,
+economía de los tratamientos); y los nombres de sus tratamientos. Nunca
+contiene el nombre del responsable del riesgo, tu contraseña, tus claves de
+API, tu registro de auditoría ni nada de otros escenarios.
 
 | Proveedor que elegiste | Adónde va el prompt |
 |---|---|
@@ -74,7 +83,8 @@ nada de otros escenarios.
 
 **La opción gratuita de Cloudflare es la única ruta de IA que pasa por el
 servidor de este sitio.** Solo se usa cuando la seleccionas como proveedor
-activo, nunca de forma automática. En cada petición el servidor:
+activo, nunca de forma automática, y antes de su primer uso la app te pide que
+confirmes lo que sigue. En cada petición el servidor:
 
 - pasa el prompt al modelo (Llama 3.3 70B de Meta, ejecutado por Cloudflare) y
   devuelve la respuesta;
@@ -92,6 +102,10 @@ developers.cloudflare.com/workers-ai/platform/privacy). No tienes un acuerdo
 propio con Cloudflare para esta opción, así que **no la uses para información
 confidencial, regulada o personal**. Para eso, usa una opción en el dispositivo
 o tu propio proveedor.
+
+Quien opera el sitio puede desactivar esta opción para los visitantes del
+Espacio Económico Europeo, el Reino Unido y Suiza. Donde está desactivada, la
+app lo indica, y todas las demás opciones siguen funcionando.
 
 ### Descargas de modelos en el dispositivo (opcional)
 
@@ -131,6 +145,56 @@ propios. Las tipografías de la interfaz (Inter, Source Serif 4) están
 **alojadas en el propio paquete**, así que la página no hace ninguna petición a
 Google Fonts ni a ningún otro tercero.
 
+## Los datos personales que maneja este sitio
+
+Tus datos de riesgo no están en esta lista, porque el sitio nunca los recibe.
+El sitio solo maneja esto:
+
+- **Tu dirección de red y el tipo de navegador**, para entregar la app. El
+  sitio no conserva ninguno de los dos.
+- **Tu dirección de red, cuando usas la IA gratuita o las herramientas
+  remotas**, para limitar las ráfagas. Se cuenta durante alrededor de un minuto
+  y luego se descarta.
+- **El texto de un prompt enviado a través de la opción gratuita de
+  Cloudflare**, para devolver una respuesta. No se conserva.
+- **Un correo que decidas enviar a la dirección de soporte**, para
+  responderte. Se conserva solo mientras dure el intercambio.
+
+Según el Reglamento General de Protección de Datos (RGPD) de la UE y del Reino
+Unido, la base jurídica de todo ello es el interés legítimo de quien opera el
+sitio en prestar un servicio que has pedido y mantenerlo disponible (artículo
+6(1)(f)).
+
+Cloudflare, Inc. aloja el sitio y ejecuta el modelo de la IA gratuita, como
+encargado del tratamiento conforme a su adenda de tratamiento de datos. Nadie
+más recibe estos datos. Ninguno se vende, se comparte con fines publicitarios
+ni se usa para elaborar perfiles, y no se toma ninguna decisión sobre ti por
+medios automatizados.
+
+Quien opera el sitio y Cloudflare están en Estados Unidos. Cloudflare se acoge
+al Marco de Privacidad de Datos UE–EE. UU., con las cláusulas contractuales
+tipo como respaldo.
+
+## Tus derechos
+
+Según el RGPD puedes pedir una copia de tus datos personales, pedir que se
+corrijan o se eliminen, pedir que se limite su uso u oponerte a su uso. También
+puedes presentar una reclamación ante la autoridad de protección de datos del
+lugar donde vives. Como el sitio no conserva nada que te identifique,
+normalmente no hay nada que entregar, corregir o eliminar, pero toda solicitud
+enviada a la dirección anterior recibe respuesta en el plazo de un mes.
+
+La app no está pensada para menores de 16 años y no pregunta la edad de nadie.
+
+## California
+
+El sitio no vende información personal ni la comparte con fines publicitarios.
+A través de la app no recopila información de identificación personal: ni
+nombres, ni direcciones de correo, ni cuentas. No te rastrea a lo largo del
+tiempo ni en otros sitios, así que una señal «Do Not Track» o Global Privacy
+Control no cambia nada: no hay nada que desactivar. Ningún tercero recopila
+información sobre tu actividad a través de este sitio.
+
 ## Copias de seguridad y exportaciones
 
 Las copias de seguridad y las exportaciones son archivos que se escriben donde
@@ -157,6 +221,13 @@ tú elijas, en tu propio dispositivo. La app no los sube a ninguna parte.
   Cloudflare.
 - En máquinas compartidas, usa el bloqueo automático (Configuración →
   Seguridad) y bloquea la bóveda al ausentarte.
+
+## Cambios en esta declaración
+
+La declaración vigente es siempre la que se muestra aquí y en
+qcr-workbench.org/privacy. Cuando cambia de una forma que importa, cambia la
+fecha de entrada en vigor que figura arriba, y el cambio queda registrado en el
+historial público del proyecto en GitHub.
 
 Para los detalles de ingeniería de seguridad (CSP, parámetros criptográficos,
 encuadre regulatorio), consulta `SECURITY.md`.

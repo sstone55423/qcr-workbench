@@ -5,12 +5,14 @@
 // request shape, or a refusal the app no longer explains.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-const settings = { ai_provider: 'cloudflare', language: 'en' };
+// The free option selected, and its notice confirmed: without the second the
+// app never sends anything here (src/lib/ai.js, hasCredentials).
+const settings = { ai_provider: 'cloudflare', cloudflare_ack_at: '2026-12-27T00:00:00.000Z', language: 'en' };
 vi.mock('@/lib/localdb/store', () => ({ appSettings: { get: async () => settings } }));
 
 import worker from '../index.js';
 import { MAX_PROMPT_CHARS } from '../ai.js';
-import { ORIGIN, makeEnv } from './helpers.js';
+import { ORIGIN, makeEnv, withCf } from './helpers.js';
 import { invokeAI } from '@/lib/ai';
 import { loadLanguage, translate } from '@/lib/i18n';
 import { draftExecutiveNarrative, suggestScenarioAssumptions, suggestScenarioTreatments } from '@/lib/qcr/aiFeatures';
@@ -36,13 +38,15 @@ const likeTheRealModel = async (_model, input) => {
 };
 
 let env;
+let callerLocation; // what Cloudflare would report about where the caller is
 beforeEach(() => {
   settings.language = 'en';
+  callerLocation = {};
   env = makeEnv({ AI: { run: vi.fn(likeTheRealModel) } });
   // The browser's fetch, pointed at the Worker. A browser adds Sec-Fetch-Site
   // itself; everything else is exactly what the app sent.
   vi.stubGlobal('fetch', (path, init) => worker.fetch(
-    new Request(ORIGIN + path, { ...init, headers: { ...init.headers, 'sec-fetch-site': 'same-origin' } }),
+    withCf(new Request(ORIGIN + path, { ...init, headers: { ...init.headers, 'sec-fetch-site': 'same-origin' } }), callerLocation),
     env,
   ));
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -61,7 +65,7 @@ describe('the app\'s AI requests and the Worker\'s limits', () => {
     settings.language = 'ru'; // the longest language directive
     env.AI_DAILY_LIMIT = String(samples.length * 3); // this test alone is a few hundred requests
     for (const sample of samples) {
-      const scenario = { ...sample, owner: 'CISO' };
+      const scenario = { ...sample, owner: 'Dana Okonkwo-Reyes' };
       const expected = expectedLoss(sample.fair);
       const narrative = await draftExecutiveNarrative({ scenario, expected, simulation, comparison });
       expect(narrative.text).toContain('First paragraph.\n\nSecond paragraph.');
@@ -73,6 +77,16 @@ describe('the app\'s AI requests and the Worker\'s limits', () => {
     // Bundled content must leave at least half the cap for a user's own, longer scenario text.
     expect(longest).toBeGreaterThan(1000);
     expect(longest).toBeLessThan(MAX_PROMPT_CHARS / 2);
+    // The risk owner is a named person, and no request carries the name.
+    const sent = env.AI.run.mock.calls.map(([, input]) => input.messages[0].content).join('\n');
+    expect(sent).not.toContain('Okonkwo');
+  });
+
+  it('nothing is sent until the notice beside the setting is confirmed', async () => {
+    const unconfirmed = { ...settings, cloudflare_ack_at: '' };
+    await expect(invokeAI({ prompt: 'hi', settings: unconfirmed })).rejects.toThrow(translate('en', 'ai.cfAckNeeded'));
+    expect(env.AI.run).not.toHaveBeenCalled();
+    expect(env.AI_LIMITER.limit).not.toHaveBeenCalled();
   });
 
   it('the settings page\'s connection test gets through', async () => {
@@ -87,6 +101,7 @@ describe('the app\'s AI requests and the Worker\'s limits', () => {
       ['the daily allowance is used up', () => { env.AI_DAILY_LIMIT = '1'; return invokeAI({ prompt: 'first', settings }); }, 'ai.cfDailyLimit'],
       ['the address is over its burst limit', () => { env.AI_LIMITER.limit.mockResolvedValue({ success: false }); }, 'ai.cfBusy'],
       ['the free AI is switched off', () => { env.AI_DAILY_LIMIT = '0'; }, 'ai.cfUnavailable'],
+      ['the free AI is switched off where the caller is', () => { env.AI_EUROPE = 'off'; callerLocation = { country: 'ES', isEUCountry: '1' }; }, 'ai.cfRegion'],
       ['the model does not answer', () => { vi.spyOn(console, 'error').mockImplementation(() => {}); env.AI.run.mockRejectedValue(new Error('down')); }, 'ai.cfUnavailable'],
     ])('when %s', async (_label, arrange, key) => {
       await loadLanguage('es');

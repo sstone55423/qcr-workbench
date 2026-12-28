@@ -48,7 +48,9 @@ const NARRATIVE_SCHEMA = {
 export async function draftExecutiveNarrative({ scenario, expected, simulation, comparison, t = enT }) {
   const facts = [
     `Scenario: ${scenario.name} — ${scenario.description}`,
-    `Asset: ${scenario.asset}; Threat: ${scenario.threat}; Effect: ${scenario.effect}; Owner: ${scenario.owner}`,
+    // No owner: that field usually names a person, and nothing a model writes
+    // depends on who it is. See DATA-PRIVACY.md.
+    `Asset: ${scenario.asset}; Threat: ${scenario.threat}; Effect: ${scenario.effect}`,
     `Deterministic results: annualized loss expectancy ${formatCurrency(expected.ale)}, ` +
       `${expected.lef.toFixed(2)} loss events/year expected, ${formatCurrency(expected.lossMagnitude)} per event.`,
     simulation

@@ -17,8 +17,10 @@ export default {
   "workbench.learnMore": "En savoir plus",
   // ai
   "ai.accept": "Accepter",
+  "ai.cfAckNeeded": "Avant d'utiliser l'IA gratuite de Cloudflare, ouvrez les Paramètres et confirmez l'avis qui l'accompagne.",
   "ai.cfBusy": "L'IA gratuite de Cloudflare est occupée. Patientez une minute, puis réessayez.",
   "ai.cfDailyLimit": "L'IA gratuite de Cloudflare a atteint sa limite pour aujourd'hui. Elle reprend à minuit (UTC). Vous pouvez aussi choisir un autre fournisseur IA dans les Paramètres.",
+  "ai.cfRegion": "L'IA gratuite de Cloudflare n'est pas proposée là où vous vous trouvez. Choisissez un autre fournisseur d'IA dans les Paramètres.",
   "ai.cfTooLong": "Cette demande est trop longue pour l'IA gratuite de Cloudflare. Raccourcissez la description du scénario ou les hypothèses, ou choisissez un autre fournisseur IA dans les Paramètres.",
   "ai.cfUnavailable": "L'IA gratuite de Cloudflare n'est pas disponible pour le moment. Réessayez plus tard, ou choisissez un autre fournisseur IA dans les Paramètres.",
   "ai.copied": "Synthèse copiée dans le presse-papiers",
@@ -56,6 +58,7 @@ export default {
   "aip.openaiKey": "Clé API OpenAI",
   "aip.qwenKey": "Clé API Qwen (DashScope)",
   "aip.cerebrasKey": "Clé API Cerebras",
+  "aip.cloudflareAck": "Je comprends que ma requête passe par le serveur de ce site jusqu'à Cloudflare, et je n'y inclurai aucune information confidentielle, réglementée ou personnelle.",
   "aip.cloudflareNote": "Cloudflare Workers AI est gratuit et ne nécessite aucune clé. Votre requête passe par le serveur de ce site jusqu'à Cloudflare. Le serveur n'en garde aucune copie, et Cloudflare indique ne pas conserver la requête ni l'utiliser pour l'entraînement. Ne l'utilisez pas pour des informations confidentielles ou personnelles ; les options sur l'appareil gardent tout dans votre navigateur. Il n'est utilisé que si vous le sélectionnez comme fournisseur actif, jamais automatiquement.",
   "aip.testConnection": "Tester la connexion IA",
   "aip.testFailed": "Le test IA a échoué",

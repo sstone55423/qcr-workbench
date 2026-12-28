@@ -43,7 +43,10 @@ terceros sin clave (principio 5).
    expresamente: la opción gratuita y sin clave de Cloudflare Workers AI envía
    el prompt a Cloudflare a través del servidor del propio sitio. Ese servidor
    no guarda copia del prompt ni de la respuesta y no registra ninguno de los
-   dos. Consulta `DATA-PRIVACY.md`.
+   dos. La app pide al usuario que lo confirme antes del primer uso de la
+   opción, y quien opera el sitio puede desactivarla para los visitantes de
+   Europa. Ningún prompt, a ningún proveedor, lleva el nombre del responsable
+   del riesgo. Consulta `DATA-PRIVACY.md`.
 6. **Sin desvíos silenciosos.** El proveedor que el usuario elige se usa o la
    llamada falla; la app nunca recurre a otro, de modo que un prompt no puede
    ir a un lugar que el usuario no eligió. En «Auto», la app usa el primer

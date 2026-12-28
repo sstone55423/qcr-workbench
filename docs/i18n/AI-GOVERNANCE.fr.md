@@ -44,7 +44,11 @@ sans clé (principe 5).
    exception, qu'il faut choisir expressément : l'option gratuite et sans clé
    Cloudflare Workers AI envoie l'invite à Cloudflare en passant par le serveur
    du site lui-même. Ce serveur ne garde aucune copie de l'invite ni de la
-   réponse et ne journalise ni l'une ni l'autre. Voir `DATA-PRIVACY.md`.
+   réponse et ne journalise ni l'une ni l'autre. L'application demande à
+   l'utilisateur de le confirmer avant la première utilisation de l'option, et
+   l'exploitant du site peut la désactiver pour les visiteurs d'Europe. Aucune
+   invite, vers aucun fournisseur, ne contient le nom du propriétaire du
+   risque. Voir `DATA-PRIVACY.md`.
 6. **Aucun réacheminement silencieux.** Le fournisseur choisi par l'utilisateur
    est utilisé, ou l'appel échoue ; l'application ne se rabat jamais sur un
    autre, de sorte qu'une invite ne peut pas partir vers un endroit que

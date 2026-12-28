@@ -41,7 +41,10 @@ em que o operador do site disponibiliza um modelo de terceiros sem chave
    existe uma exceção, que precisa ser escolhida expressamente: a opção
    gratuita e sem chave Cloudflare Workers AI envia o prompt à Cloudflare
    passando pelo servidor do próprio site. Esse servidor não guarda cópia do
-   prompt nem da resposta e não registra nenhum dos dois em log. Consulte
+   prompt nem da resposta e não registra nenhum dos dois em log. O aplicativo
+   pede que o usuário confirme isso antes do primeiro uso da opção, e o
+   operador do site pode desativá-la para visitantes da Europa. Nenhum prompt,
+   para nenhum provedor, leva o nome do responsável pelo risco. Consulte
    `DATA-PRIVACY.md`.
 6. **Sem redirecionamento silencioso.** O provedor que o usuário escolhe é
    usado, ou a chamada falha; o aplicativo nunca recorre a outro, de modo que

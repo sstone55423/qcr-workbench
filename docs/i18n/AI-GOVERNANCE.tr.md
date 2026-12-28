@@ -39,7 +39,10 @@ taraf bir modeli anahtarsız olarak kullanıma sunar (ilke 5).
    sitede, açıkça seçilmesi gereken bir istisna vardır: ücretsiz ve anahtarsız
    Cloudflare Workers AI seçeneği, istemi sitenin kendi sunucusu üzerinden
    Cloudflare'e gönderir. Bu sunucu istemin veya yanıtın kopyasını tutmaz ve
-   ikisini de günlüğe yazmaz. Bkz. `DATA-PRIVACY.md`.
+   ikisini de günlüğe yazmaz. Uygulama, seçeneğin ilk kullanımından önce
+   kullanıcıdan bunu onaylamasını ister ve siteyi işleten kişi seçeneği
+   Avrupa'daki ziyaretçiler için kapatabilir. Hiçbir istem, hiçbir sağlayıcıya
+   risk sahibinin adını taşımaz. Bkz. `DATA-PRIVACY.md`.
 6. **Sessiz yönlendirme yok.** Kullanıcının seçtiği sağlayıcı kullanılır ya da
    çağrı başarısız olur; uygulama asla başka bir sağlayıcıya geçmez, böylece
    bir istem kullanıcının seçmediği bir yere gidemez. "Otomatik" seçiliyken

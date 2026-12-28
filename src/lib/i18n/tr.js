@@ -17,8 +17,10 @@ export default {
   "workbench.learnMore": "Daha fazla bilgi",
   // ai
   "ai.accept": "Kabul et",
+  "ai.cfAckNeeded": "Ücretsiz Cloudflare yapay zekâsını kullanmadan önce Ayarlar'ı açın ve yanındaki bildirimi onaylayın.",
   "ai.cfBusy": "Ücretsiz Cloudflare yapay zekâsı şu anda meşgul. Bir dakika bekleyip yeniden deneyin.",
   "ai.cfDailyLimit": "Ücretsiz Cloudflare yapay zekâsı bugünkü sınırına ulaştı. Gece yarısı (UTC) yeniden kullanılabilir. Ayarlar'dan başka bir yapay zekâ sağlayıcısı da seçebilirsiniz.",
+  "ai.cfRegion": "Ücretsiz Cloudflare yapay zekâsı bulunduğunuz yerde sunulmuyor. Ayarlar'dan başka bir yapay zekâ sağlayıcısı seçin.",
   "ai.cfTooLong": "Bu istek ücretsiz Cloudflare yapay zekâsı için çok uzun. Senaryo açıklamasını veya varsayımları kısaltın ya da Ayarlar'dan başka bir yapay zekâ sağlayıcısı seçin.",
   "ai.cfUnavailable": "Ücretsiz Cloudflare yapay zekâsı şu anda kullanılamıyor. Daha sonra yeniden deneyin veya Ayarlar'dan başka bir yapay zekâ sağlayıcısı seçin.",
   "ai.copied": "Anlatı panoya kopyalandı",
@@ -56,6 +58,7 @@ export default {
   "aip.openaiKey": "OpenAI API Anahtarı",
   "aip.qwenKey": "Qwen (DashScope) API Anahtarı",
   "aip.cerebrasKey": "Cerebras API Anahtarı",
+  "aip.cloudflareAck": "İstemimin bu sitenin sunucusu üzerinden Cloudflare'e gittiğini anlıyorum; gizli, düzenlemeye tabi veya kişisel bilgi eklemeyeceğim.",
   "aip.cloudflareNote": "Cloudflare Workers AI ücretsizdir ve anahtar gerektirmez. İsteminiz bu sitenin sunucusu üzerinden Cloudflare'e gider. Sunucu hiçbir kopya tutmaz; Cloudflare de istemi saklamadığını ve eğitim için kullanmadığını belirtir. Onu gizli veya kişisel bilgiler için kullanmayın; cihaz üzerindeki seçenekler her şeyi tarayıcınızda tutar. Yalnızca etkin sağlayıcı olarak seçtiğinizde kullanılır; asla otomatik olarak kullanılmaz.",
   "aip.testConnection": "Yapay Zekâ Bağlantısını Test Et",
   "aip.testFailed": "Yapay zekâ testi başarısız",

@@ -72,6 +72,16 @@ export const fromApp = (body, headers = {}) => ({
 export const ask = (env, prompt = 'Reply with the single word OK.', headers) =>
   call(env, '/api/ai', fromApp({ prompt }, headers));
 
+// A request as Cloudflare delivers it: with request.cf saying where the caller
+// appears to be. `cf` is what Cloudflare sets, e.g. { country: 'DE', isEUCountry: '1' }.
+export function withCf(request, cf) {
+  Object.defineProperty(request, 'cf', { value: cf });
+  return request;
+}
+
+export const askFrom = (env, cf, prompt = 'Reply with the single word OK.') =>
+  worker.fetch(withCf(new Request(`${ORIGIN}/api/ai`, fromApp({ prompt })), cf), env);
+
 export const rpc = (env, message, headers = {}) =>
   call(env, '/mcp', {
     method: 'POST',

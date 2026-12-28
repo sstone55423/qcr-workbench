@@ -45,7 +45,11 @@ Schlüssel bereitstellt (Grundsatz 5).
    gewählt werden muss: Die kostenlose, schlüssellose Option Cloudflare Workers
    AI sendet den Prompt über den eigenen Server der Website an Cloudflare.
    Dieser Server behält keine Kopie des Prompts oder der Antwort und
-   protokolliert keines von beiden. Siehe `DATA-PRIVACY.md`.
+   protokolliert keines von beiden. Die App bittet den Benutzer, dies vor der
+   ersten Verwendung der Option zu bestätigen, und der Betreiber der Website
+   kann die Option für Besucher aus Europa abschalten. Kein Prompt, an keinen
+   Anbieter, enthält den Namen des Risikoverantwortlichen. Siehe
+   `DATA-PRIVACY.md`.
 6. **Keine stille Umleitung.** Ein vom Benutzer gewählter Anbieter wird
    verwendet, oder der Aufruf schlägt fehl; die App weicht nie auf einen
    anderen aus, sodass ein Prompt nicht an einen Ort gelangen kann, den der

@@ -33,8 +33,10 @@ available without a key (principle 5).
    local Ollama) are first-class and keep all content on-device. One opt-in
    exception exists on the hosted site: the free, keyless Cloudflare Workers AI
    option sends the prompt through the site's own server to Cloudflare. That
-   server keeps no copy of the prompt or the answer and logs neither. See
-   `DATA-PRIVACY.md`.
+   server keeps no copy of the prompt or the answer and logs neither. The app
+   asks the user to confirm this before the option's first use, and the site's
+   operator can switch the option off for visitors in Europe. No prompt, to any
+   provider, carries the risk owner's name. See `DATA-PRIVACY.md`.
 6. **No silent rerouting.** A provider the user picks is used or the call
    fails; the app never falls through to another one, so a prompt cannot go
    somewhere the user did not choose. On "Auto" the app uses the first provider

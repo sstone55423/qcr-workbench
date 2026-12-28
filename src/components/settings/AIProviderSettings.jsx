@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/components/ui/use-toast';
 import { Loader2, Plug } from 'lucide-react';
@@ -84,6 +85,18 @@ export default function AIProviderSettings({ value, onChange }) {
         <p className="text-[11px] text-muted-foreground">
           {t('aip.cloudflareNote')}
         </p>
+        {/* The free option stays unusable until this is ticked: see hasCredentials. */}
+        {value.ai_provider === 'cloudflare' && (
+          <div className="flex items-start gap-2 rounded-md border border-border p-3 text-sm">
+            <Checkbox
+              id="cloudflare-ack"
+              checked={!!value.cloudflare_ack_at}
+              onCheckedChange={(checked) => onChange({ ...value, cloudflare_ack_at: checked ? new Date().toISOString() : '' })}
+              className="mt-0.5"
+            />
+            <label htmlFor="cloudflare-ack" className="cursor-pointer">{t('aip.cloudflareAck')}</label>
+          </div>
+        )}
         <Button variant="outline" size="sm" onClick={testProvider} disabled={testing || !autoPick} className="gap-2">
           {testing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plug className="w-3.5 h-3.5" />}
           {testing ? t('settings.testing') : t('aip.testConnection')}

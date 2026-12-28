@@ -58,7 +58,13 @@
     //   account's free daily allowance (10,000 neurons) is used — after very
     //   roughly 70–100 of this app's requests — so that is reached first and
     //   this number is only a backstop.
-    "AI_DAILY_LIMIT": "300"
+    "AI_DAILY_LIMIT": "300",
+    // "off" refuses the free AI to callers whose apparent country is in the
+    // European Economic Area, the United Kingdom or Switzerland (the list is
+    // in worker/ai.js), for an operator who would rather not handle prompts
+    // from there at all. Every other AI provider still works for them, and
+    // nothing else on the site changes. "on" offers the free AI everywhere.
+    "AI_EUROPE": "on"
   },
   // Burst limits for the two public endpoints, one count per caller address
   // (worker/http.js). These are approximate and are counted separately in each

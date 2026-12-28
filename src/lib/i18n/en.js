@@ -17,8 +17,10 @@ export default {
   "workbench.learnMore": "Learn more",
   // ai
   "ai.accept": "Accept",
+  "ai.cfAckNeeded": "Before using the free Cloudflare AI, open Settings and confirm the notice beside it.",
   "ai.cfBusy": "The free Cloudflare AI is busy. Wait a minute and try again.",
   "ai.cfDailyLimit": "The free Cloudflare AI has reached its limit for today. It starts again at midnight UTC. You can also choose another AI provider in Settings.",
+  "ai.cfRegion": "The free Cloudflare AI is not offered where you are. Choose another AI provider in Settings.",
   "ai.cfTooLong": "This request is too long for the free Cloudflare AI. Shorten the scenario description or assumptions, or choose another AI provider in Settings.",
   "ai.cfUnavailable": "The free Cloudflare AI is not available right now. Try again later, or choose another AI provider in Settings.",
   "ai.copied": "Narrative copied to clipboard",
@@ -56,6 +58,7 @@ export default {
   "aip.openaiKey": "OpenAI API Key",
   "aip.qwenKey": "Qwen (DashScope) API Key",
   "aip.cerebrasKey": "Cerebras API Key",
+  "aip.cloudflareAck": "I understand that my prompt goes through this site's server to Cloudflare, and I will not include confidential, regulated or personal information.",
   "aip.cloudflareNote": "Cloudflare Workers AI is free and needs no key. Your prompt goes through this site's server to Cloudflare. The server keeps no copy, and Cloudflare says it does not keep the prompt or use it for training. Do not use it for confidential or personal information; the on-device options keep everything in your browser. It is used only when you select it as the active provider — never automatically.",
   "aip.testConnection": "Test AI Connection",
   "aip.testFailed": "AI test failed",

@@ -59,8 +59,9 @@ load-bearing: Theme → Vault (the gate) → I18n → Project.
 - **The Worker is public and has no login** (`worker/`: `/api/ai`, `/mcp`).
   Every limit in it is load-bearing and pinned by `worker/__tests__/`: body
   size, prompt and answer caps, per-address burst limits, the simulated-years
-  cap per request, and the daily AI allowance counted in D1 (`AI_DAILY_LIMIT`
-  in `wrangler.jsonc`). Never log a prompt, an answer or a caller's address.
+  cap per request, the daily AI allowance counted in D1 (`AI_DAILY_LIMIT`
+  in `wrangler.jsonc`), and the switch that turns the free AI off for callers
+  in Europe (`AI_EUROPE`). Never log a prompt, an answer or a caller's address.
   `worker/projects.js` is parked — do not route it until requests are
   authenticated. A new migration goes out before the Worker that needs it
   (`npm run d1:apply:remote`, then `npm run cf:deploy`). See `SECURITY.md`.
@@ -85,8 +86,14 @@ load-bearing: Theme → Vault (the gate) → I18n → Project.
   key-derivation counts, the provider names and the logging setting against
   the code. The Help strings `help.s3`, `help.s4`, `help.s7`,
   `aip.cloudflareNote` and `welcome.free` repeat the same claims in brief.
-  Keep URLs in these documents as plain text: a clicked link would leave the
-  app and lock the vault.
+  Keep web addresses in these documents as plain text: a clicked link would
+  leave the app and lock the vault.
+- **The privacy statement is public, and prompts stay impersonal.**
+  `DATA-PRIVACY.md` must be readable before any data is entered: the lock
+  screen links to it and `/privacy` opens it (`e2e/privacy.spec.js`). No AI
+  prompt carries `scenario.owner`, which is usually a person's name. The free
+  Cloudflare option sends nothing until the user has confirmed the notice
+  beside the setting (`cloudflare_ack_at`, checked in `hasCredentials`).
 - **No secrets outside the vault**: API keys live only in the encrypted
   `AppSettings` record. localStorage holds only non-secrets (theme, store
   registry, auto-lock minutes).

@@ -34,9 +34,10 @@ export function hasCredentials(providerId, s) {
   if (providerId === 'nano') return nanoUsable();
   if (providerId === 'webllm') return !!s.webllm_model;
   // Keyless, but it routes the prompt through this app's own server, so it is
-  // available ONLY when the user has explicitly selected it — it must never be
-  // an automatic fallback. (In a plain Vite dev server there's no /api/ai.)
-  if (providerId === 'cloudflare') return s.ai_provider === 'cloudflare';
+  // available ONLY when the user has explicitly selected it AND confirmed the
+  // notice beside the setting (cloudflare_ack_at records when) — it must never
+  // be an automatic fallback. (In a plain Vite dev server there's no /api/ai.)
+  if (providerId === 'cloudflare') return s.ai_provider === 'cloudflare' && !!s.cloudflare_ack_at;
   return false;
 }
 
@@ -177,6 +178,7 @@ const CLOUDFLARE_REFUSALS = {
   busy: 'ai.cfBusy',
   daily_limit: 'ai.cfDailyLimit',
   too_long: 'ai.cfTooLong',
+  region: 'ai.cfRegion',
   off: 'ai.cfUnavailable',
   unavailable: 'ai.cfUnavailable',
 };
@@ -227,6 +229,10 @@ export async function invokeAI({ prompt, jsonSchema = null, settings = null, ski
   const s = settings || await appSettings.get();
   const provider = await resolveProviderAsync(s);
   if (!provider) {
+    // The free option is chosen but its notice has not been confirmed yet.
+    if (s.ai_provider === 'cloudflare' && !s.cloudflare_ack_at) {
+      throw new Error(translate(s.language || 'en', 'ai.cfAckNeeded'));
+    }
     if (explicitChoice(s)) {
       const label = AI_PROVIDERS.find(p => p.id === s.ai_provider)?.label || s.ai_provider;
       throw new Error(`The selected AI provider (${label}) is not set up yet. Finish its setup in Settings, or choose a different provider.`);

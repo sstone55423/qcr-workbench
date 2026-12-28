@@ -2,13 +2,22 @@
 
 > İngilizce orijinalin (`DATA-PRIVACY.md`) çevirisidir; bağlayıcı olan İngilizce sürümdür.
 
+Yürürlük tarihi: 2026-12-27.
+
 QCR Workbench, **risk verilerinizin siz bir işlem yapmadan cihazınızdan
-ayrılamayacağı** şekilde tasarlanmıştır. Bu belge, verilerin nerede
-bulunduğunun ve izleyebileceği her yolun eksiksiz envanteridir.
+ayrılamayacağı** şekilde tasarlanmıştır. Bu belge sitenin gizlilik
+bildirimidir: verilerin nerede bulunduğunun ve izleyebileceği her yolun
+eksiksiz envanteridir.
 
 Belge, uygulamayı qcr-workbench.org adresinde barındırıldığı hâliyle anlatır.
 Başka bir yerde barındırılan bir kopya tarayıcınızda aynı şekilde çalışır;
 ancak o kopyanın sunucusunun neleri kaydettiği, onu barındırana bağlıdır.
+
+## Kim sorumludur
+
+QCR Workbench ve qcr-workbench.org sitesi, Amerika Birleşik Devletleri'nde
+Scott Thomas Stone tarafından işletilmektedir. Gizlilikle ilgili her türlü
+soru veya talep için support@qcr-workbench.org adresine yazın.
 
 ## Veriler nerede bulunur
 
@@ -57,10 +66,10 @@ uygulama, seçtiğiniz tek sağlayıcıya tek bir istem gönderir. Kendi başın
 başka bir sağlayıcıya geçmez.
 
 İstem, senaryo metnini ve zaten hesaplanmış rakamları içerir: senaryonun adı,
-açıklaması, varlığı, tehdidi, etkisi ve risk sahibi; varsayımları; hesaplanmış
-sonuçlar (beklenen kayıp, simülasyon istatistikleri, önlem ekonomisi); ve
-önlemlerinin adları. Parolanızı, API anahtarlarınızı, denetim izinizi veya
-başka senaryolardan herhangi bir şeyi asla içermez.
+açıklaması, varlığı, tehdidi ve etkisi; varsayımları; hesaplanmış sonuçlar
+(beklenen kayıp, simülasyon istatistikleri, önlem ekonomisi); ve önlemlerinin
+adları. Risk sahibinin adını, parolanızı, API anahtarlarınızı, denetim izinizi
+veya başka senaryolardan herhangi bir şeyi asla içermez.
 
 | Seçtiğiniz sağlayıcı | İstem nereye gider |
 |---|---|
@@ -71,7 +80,8 @@ başka senaryolardan herhangi bir şeyi asla içermez.
 
 **Ücretsiz Cloudflare seçeneği, bu sitenin sunucusundan geçen tek yapay zekâ
 yoludur.** Yalnızca onu etkin sağlayıcı olarak seçtiğinizde kullanılır; asla
-otomatik olarak kullanılmaz. Her istekte sunucu:
+otomatik olarak kullanılmaz ve ilk kullanımdan önce uygulama sizden
+aşağıdakileri onaylamanızı ister. Her istekte sunucu:
 
 - istemi modele iletir (Meta'nın Llama 3.3 70B modeli, Cloudflare tarafından
   çalıştırılır) ve yanıtı geri verir;
@@ -88,6 +98,10 @@ developers.cloudflare.com/workers-ai/platform/privacy). Bu seçenek için
 Cloudflare ile kendinize ait bir sözleşmeniz yoktur; bu nedenle **onu gizli,
 düzenlemeye tabi veya kişisel bilgiler için kullanmayın**. Bunun için cihaz
 üstü bir seçeneği veya kendi sağlayıcınızı kullanın.
+
+Siteyi işleten kişi bu seçeneği Avrupa Ekonomik Alanı, Birleşik Krallık ve
+İsviçre'deki ziyaretçiler için kapatabilir. Kapalı olduğu yerde uygulama bunu
+bildirir ve diğer tüm seçenekler çalışmaya devam eder.
 
 ### Cihaz üstü model indirmeleri (isteğe bağlı)
 
@@ -128,6 +142,55 @@ yoktur. Arayüz yazı tipleri (Inter, Source Serif 4) **uygulama paketinin için
 gelir**; dolayısıyla sayfa Google Fonts'a veya başka bir üçüncü tarafa istek
 yapmaz.
 
+## Bu sitenin işlediği kişisel veriler
+
+Risk verileriniz bu listede yoktur, çünkü site onları hiçbir zaman almaz. Site
+yalnızca şunları işler:
+
+- **Ağ adresiniz ve tarayıcı türünüz**, uygulamayı size ulaştırmak için. Site
+  ikisini de saklamaz.
+- **Ücretsiz yapay zekâyı veya uzak araçları kullandığınızda ağ adresiniz**,
+  art arda gelen istekleri sınırlamak için. Yaklaşık bir dakika boyunca sayılır
+  ve sonra bırakılır.
+- **Ücretsiz Cloudflare seçeneği üzerinden gönderilen bir istemin metni**, bir
+  yanıt döndürmek için. Saklanmaz.
+- **Destek adresine göndermeyi seçtiğiniz bir e-posta**, size yanıt vermek
+  için. Yalnızca yazışma gerektirdiği sürece saklanır.
+
+AB ve Birleşik Krallık Genel Veri Koruma Tüzüğü (GDPR) uyarınca bunların
+tümünün hukuki dayanağı, işletenin, istediğiniz bir hizmeti sunma ve onu
+erişilebilir tutma konusundaki meşru menfaatidir (Madde 6(1)(f)).
+
+Cloudflare, Inc. siteyi barındırır ve ücretsiz yapay zekâ modelini, veri işleme
+ek sözleşmesi kapsamında veri işleyen olarak çalıştırır. Bu verileri başka hiç
+kimse almaz. Hiçbiri satılmaz, reklam amacıyla paylaşılmaz veya profilinizi
+çıkarmak için kullanılmaz; hakkınızda otomatik yollarla hiçbir karar verilmez.
+
+İşleten ve Cloudflare, Amerika Birleşik Devletleri'ndedir. Cloudflare, AB–ABD
+Veri Gizliliği Çerçevesi'ne dayanır; yedek olarak standart sözleşme maddeleri
+geçerlidir.
+
+## Haklarınız
+
+GDPR uyarınca kişisel verilerinizin bir kopyasını isteyebilir, düzeltilmesini
+veya silinmesini isteyebilir, kullanımının kısıtlanmasını isteyebilir ya da
+kullanımına itiraz edebilirsiniz. Ayrıca yaşadığınız yerdeki veri koruma
+kurumuna şikâyette bulunabilirsiniz. Site sizi tanımlayan hiçbir şey
+saklamadığı için normalde verilecek, düzeltilecek veya silinecek bir şey
+yoktur; ancak yukarıdaki adrese gönderilen her talep bir ay içinde yanıtlanır.
+
+Uygulama 16 yaşından küçük çocuklara yönelik değildir ve kimsenin yaşını
+sormaz.
+
+## Kaliforniya
+
+Site kişisel bilgileri satmaz ve reklam amacıyla paylaşmaz. Uygulama üzerinden
+kişiyi tanımlayabilecek hiçbir bilgi toplamaz: ad yok, e-posta adresi yok,
+hesap yok. Sizi zaman içinde veya başka sitelerde izlemez; bu nedenle bir "Do
+Not Track" veya Global Privacy Control sinyali hiçbir şeyi değiştirmez:
+kapatılacak bir şey yoktur. Başka hiçbir taraf bu site aracılığıyla
+etkinliğiniz hakkında bilgi toplamaz.
+
 ## Yedekler ve dışa aktarmalar
 
 Yedekler ve dışa aktarmalar, kendi cihazınızda seçtiğiniz yere yazılan
@@ -151,6 +214,12 @@ dosyalardır. Uygulama bunları hiçbir yere yüklemez.
   üzerinden göndermeyin.
 - Ortak kullanılan makinelerde otomatik kilidi kullanın (Ayarlar → Güvenlik)
   ve başından ayrılırken kasayı kilitleyin.
+
+## Bu bildirimdeki değişiklikler
+
+Geçerli bildirim her zaman burada ve qcr-workbench.org/privacy adresinde
+gösterilendir. Önem taşıyan bir biçimde değiştiğinde üstteki yürürlük tarihi
+değişir ve değişiklik, projenin GitHub'daki herkese açık geçmişine kaydedilir.
 
 Güvenlik mühendisliği ayrıntıları (CSP, kripto parametreleri, düzenleyici
 çerçeve) için `SECURITY.md` dosyasına bakın.

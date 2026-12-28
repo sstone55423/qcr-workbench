@@ -104,9 +104,10 @@ control.
 One provider does go through a server: the opt-in, keyless "Cloudflare Workers
 AI" option. It has no key to keep, and a browser cannot call Workers AI itself,
 so the prompt is posted to this app's own Worker (`/api/ai`), which passes it on
-and stores and logs nothing. It is used only when the user selects it, never as
-an automatic choice or fallback. See "The hosted Worker's public endpoints"
-below.
+and stores and logs nothing. It is used only when the user selects it and
+confirms a notice beside the setting, never as an automatic choice or fallback.
+No prompt, to any provider, carries the scenario's risk owner, which is usually
+a person's name. See "The hosted Worker's public endpoints" below.
 
 - Note: the Gemini path (`src/lib/ai.js`, `invokeGemini`) passes the key as a URL
   query parameter because the Google Generative Language API expects `?key=`.
@@ -130,7 +131,7 @@ below, and each test fails if its guard is removed.
 | Endpoint | What it does | Limits |
 |---|---|---|
 | `/api/health` | Liveness check | none needed |
-| `/api/ai` | The opt-in free AI provider: passes one prompt to Workers AI and returns the text | Same-origin browser requests only; JSON only; 100 KB request; 24,000-character prompt; 2,048-token answer; 20 requests a minute per address; 300 requests a day across all visitors |
+| `/api/ai` | The opt-in free AI provider: passes one prompt to Workers AI and returns the text | Same-origin browser requests only; JSON only; 100 KB request; 24,000-character prompt; 2,048-token answer; 20 requests a minute per address; 300 requests a day across all visitors; can be switched off for callers in Europe |
 | `/mcp` | The public calculation tools: pure functions over the bundled math, no data | 64 KB request; 10 calls per batch; 50,000 simulated years per request; 120 requests a minute per address |
 
 What the limits do, and what they do not:
@@ -154,6 +155,13 @@ What the limits do, and what they do not:
 - **Someone determined can still use up the day's allowance,** which turns the
   free AI off for everyone until midnight UTC. Without accounts that can be
   bounded but not prevented. Every other AI provider is unaffected.
+- **The Europe switch is about privacy law, not cost.** `AI_EUROPE: "off"` in
+  `wrangler.jsonc` makes `/api/ai` refuse callers whose apparent country is in
+  the European Economic Area, the United Kingdom or Switzerland, before the
+  prompt is read or counted. It goes by the country Cloudflare reports for the
+  caller, so it narrows where the service is offered; it is not an access
+  control, and a caller with no reported country is let through. It is `"on"`
+  (offered everywhere) unless the operator changes it.
 - **A simulation is real CPU work.** Measured locally, the heaviest request
   `/mcp` accepts took about a second of CPU, and an ordinary one a few
   hundredths. The Workers Free plan allows 10 ms of CPU a request with some
@@ -246,8 +254,23 @@ ISO/IEC 42001), see `AI-GOVERNANCE.md`.
   through the opt-in free AI passes through the Worker to Cloudflare. This app
   stores and logs neither. Whether those make the site's operator a controller
   or processor for that moment is for the operator's own assessment; the app's
-  stated rule is not to send personal data through the free option. See
-  `DATA-PRIVACY.md` for the full data-flow inventory.
+  stated rule is not to send personal data through the free option, the user
+  must confirm that rule before the option works, and the operator can switch
+  the option off for Europe altogether. `DATA-PRIVACY.md` is the public privacy
+  statement: it is linked from the first screen, readable at `/privacy` before
+  any data is entered, and names who is responsible, the legal basis and
+  visitors' rights. The operator's own working papers are in `docs/privacy/`.
+
+- **California — the CCPA does not apply, and CalOPPA's requirements are met
+  anyway.** The CCPA covers for-profit businesses above thresholds this project
+  is nowhere near, and the site neither sells nor shares personal information.
+  CalOPPA asks a commercial site that collects personally identifiable
+  information to post a conspicuous privacy policy with specific contents. The
+  site collects none, but the statement meets the list regardless: a link with
+  the word "Privacy" on the first screen, what is collected and who receives
+  it, an effective date, how changes are announced, and how "Do Not Track"
+  signals are treated. Adding advertising, analytics or accounts would change
+  both answers.
 
 None of the above are compliance *certifications* — they are architectural
 statements about where data can and cannot go, verifiable from the source.

@@ -17,8 +17,10 @@ export default {
   "workbench.learnMore": "Saiba mais",
   // ai
   "ai.accept": "Aceitar",
+  "ai.cfAckNeeded": "Antes de usar a IA gratuita da Cloudflare, abra Configurações e confirme o aviso ao lado dela.",
   "ai.cfBusy": "A IA gratuita do Cloudflare está ocupada. Aguarde um minuto e tente novamente.",
   "ai.cfDailyLimit": "A IA gratuita do Cloudflare atingiu o limite de hoje. Ela volta à meia-noite (UTC). Você também pode escolher outro provedor de IA em Configurações.",
+  "ai.cfRegion": "A IA gratuita da Cloudflare não é oferecida onde você está. Escolha outro provedor de IA em Configurações.",
   "ai.cfTooLong": "Esta solicitação é longa demais para a IA gratuita do Cloudflare. Encurte a descrição do cenário ou as premissas, ou escolha outro provedor de IA em Configurações.",
   "ai.cfUnavailable": "A IA gratuita do Cloudflare não está disponível no momento. Tente novamente mais tarde ou escolha outro provedor de IA em Configurações.",
   "ai.copied": "Narrativa copiada para a área de transferência",
@@ -56,6 +58,7 @@ export default {
   "aip.openaiKey": "Chave de API do OpenAI",
   "aip.qwenKey": "Chave de API do Qwen (DashScope)",
   "aip.cerebrasKey": "Chave de API do Cerebras",
+  "aip.cloudflareAck": "Entendo que meu prompt passa pelo servidor deste site até a Cloudflare, e não incluirei informações confidenciais, regulamentadas ou pessoais.",
   "aip.cloudflareNote": "O Cloudflare Workers AI é gratuito e não precisa de chave. Seu prompt passa pelo servidor deste site até a Cloudflare. O servidor não guarda nenhuma cópia, e a Cloudflare afirma que não mantém o prompt nem o usa para treinamento. Não o use para informações confidenciais ou pessoais; as opções no dispositivo mantêm tudo no seu navegador. Ele só é usado quando você o seleciona como provedor ativo — nunca automaticamente.",
   "aip.testConnection": "Testar conexão de IA",
   "aip.testFailed": "O teste de IA falhou",

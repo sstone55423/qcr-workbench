@@ -17,8 +17,10 @@ export default {
   "workbench.learnMore": "Mehr erfahren",
   // ai
   "ai.accept": "Übernehmen",
+  "ai.cfAckNeeded": "Bevor Sie die kostenlose Cloudflare-KI verwenden, öffnen Sie die Einstellungen und bestätigen Sie den Hinweis daneben.",
   "ai.cfBusy": "Die kostenlose Cloudflare-KI ist gerade ausgelastet. Warten Sie eine Minute und versuchen Sie es erneut.",
   "ai.cfDailyLimit": "Die kostenlose Cloudflare-KI hat ihr Tageslimit erreicht. Um Mitternacht (UTC) steht sie wieder zur Verfügung. Sie können in den Einstellungen auch einen anderen KI-Anbieter wählen.",
+  "ai.cfRegion": "Die kostenlose Cloudflare-KI wird an Ihrem Standort nicht angeboten. Wählen Sie in den Einstellungen einen anderen KI-Anbieter.",
   "ai.cfTooLong": "Diese Anfrage ist für die kostenlose Cloudflare-KI zu lang. Kürzen Sie die Szenariobeschreibung oder die Annahmen, oder wählen Sie in den Einstellungen einen anderen KI-Anbieter.",
   "ai.cfUnavailable": "Die kostenlose Cloudflare-KI ist derzeit nicht verfügbar. Versuchen Sie es später erneut, oder wählen Sie in den Einstellungen einen anderen KI-Anbieter.",
   "ai.copied": "Narrativ in die Zwischenablage kopiert",
@@ -56,6 +58,7 @@ export default {
   "aip.openaiKey": "OpenAI-API-Schlüssel",
   "aip.qwenKey": "Qwen-(DashScope)-API-Schlüssel",
   "aip.cerebrasKey": "Cerebras-API-Schlüssel",
+  "aip.cloudflareAck": "Mir ist bekannt, dass mein Prompt über den Server dieser Website zu Cloudflare läuft, und ich werde keine vertraulichen, regulierten oder personenbezogenen Informationen angeben.",
   "aip.cloudflareNote": "Cloudflare Workers AI ist kostenlos und benötigt keinen Schlüssel. Ihr Prompt läuft über den Server dieser Website zu Cloudflare. Der Server behält keine Kopie, und Cloudflare gibt an, den Prompt weder aufzubewahren noch zum Training zu verwenden. Verwenden Sie die Option nicht für vertrauliche oder personenbezogene Informationen; die On-Device-Optionen belassen alles in Ihrem Browser. Sie wird nur verwendet, wenn Sie sie als aktiven Anbieter auswählen – niemals automatisch.",
   "aip.testConnection": "KI-Verbindung testen",
   "aip.testFailed": "KI-Test fehlgeschlagen",
