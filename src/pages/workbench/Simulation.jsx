@@ -4,8 +4,9 @@ import { useI18n } from '@/lib/I18nContext';
 import { useProject } from '@/lib/ProjectContext';
 import {
   simulateAnnualLoss, exceedanceCurve, histogramBins, currentSimulation, hasOutdatedSimulation,
-  ITERATION_CHOICES, DEFAULT_ITERATIONS, DEFAULT_SEED,
+  agreementWithAle, ITERATION_CHOICES, DEFAULT_ITERATIONS, DEFAULT_SEED,
 } from '@/lib/qcr/simulation';
+import { expectedLoss } from '@/lib/qcr/fair';
 import { saveSimulation } from '@/lib/qcr/scenarioStore';
 import { formatCurrency, formatPercent } from '@/lib/qcr/format';
 import MetricCardRow from '@/components/workbench/MetricCardRow';
@@ -33,6 +34,8 @@ export default function Simulation() {
   // for a re-run, with the earlier run's settings pre-selected.
   const persisted = currentSimulation(scenario);
   const outdated = hasOutdatedSimulation(scenario);
+  const { ale } = expectedLoss(scenario.fair);
+  const agreement = persisted ? agreementWithAle(persisted.summary, ale) : null;
   const lastParams = scenario.simulation?.params;
   const [iterations, setIterations] = useState(lastParams?.iterations || DEFAULT_ITERATIONS);
   const [seed, setSeed] = useState(lastParams?.seed ?? DEFAULT_SEED);
@@ -104,12 +107,26 @@ export default function Simulation() {
         <>
           <MetricCardRow
             items={[
+              { label: t('expectedLoss.ale'), value: formatCurrency(ale) },
               { label: t('simulation.mean'), value: formatCurrency(persisted.summary.mean) },
               { label: t('simulation.median'), value: formatCurrency(persisted.summary.median) },
-              { label: t('simulation.p95'), value: formatCurrency(persisted.summary.percentile_95) },
               { label: t('simulation.zeroLoss'), value: formatPercent(persisted.summary.probability_of_zero_loss) },
             ]}
           />
+          <MetricCardRow
+            items={[
+              { label: t('simulation.p90'), value: formatCurrency(persisted.summary.percentile_90) },
+              { label: t('simulation.p95'), value: formatCurrency(persisted.summary.percentile_95) },
+              { label: t('simulation.p99'), value: formatCurrency(persisted.summary.percentile_99) },
+            ]}
+          />
+          {agreement && (
+            <p role={agreement.ok ? undefined : 'alert'} className={`text-sm ${agreement.ok ? 'text-muted-foreground' : 'text-destructive'}`}>
+              {agreement.ok
+                ? t('simulation.reconcileOk', { ale: formatCurrency(ale) })
+                : t('simulation.reconcileWarn', { ale: formatCurrency(ale), percent: formatPercent(agreement.relative) })}
+            </p>
+          )}
           <div className="grid gap-4 lg:grid-cols-2">
             <ChartCard title={t('simulation.histogramTitle')} subtitle={t('simulation.histogramSubtitle')}>
               <LossHistogram histogram={persisted.histogram} />

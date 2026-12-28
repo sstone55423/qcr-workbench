@@ -113,9 +113,14 @@ export function simulateAnnualLoss(fair, iterations = DEFAULT_ITERATIONS, seed =
     if (loss === 0) zeroCount += 1;
   }
 
+  const mean = sum / iterations;
+  let squares = 0;
+  for (let i = 0; i < iterations; i++) squares += (annualLosses[i] - mean) ** 2;
+
   return {
     annualLosses,
-    mean: sum / iterations,
+    mean,
+    standard_error: Math.sqrt(squares / (iterations - 1) / iterations),
     median: percentile(annualLosses, 50),
     percentile_90: percentile(annualLosses, 90),
     percentile_95: percentile(annualLosses, 95),
@@ -124,6 +129,19 @@ export function simulateAnnualLoss(fair, iterations = DEFAULT_ITERATIONS, seed =
     max_loss: annualLosses.reduce((m, x) => (x > m ? x : m), 0),
     iterations,
   };
+}
+
+// The simulated mean and the deterministic ALE estimate the same quantity, so a
+// gap wider than sampling error means a defect. Shown beside every result so a
+// user never has to explain two different averages. Null when the summary has no
+// standard error (saved before app version 1.3): there is nothing to judge by.
+const AGREEMENT_STANDARD_ERRORS = 5;
+
+export function agreementWithAle(summary, ale) {
+  if (!Number.isFinite(summary?.standard_error)) return null;
+  const difference = Math.abs(summary.mean - ale);
+  const limit = Math.max(AGREEMENT_STANDARD_ERRORS * summary.standard_error, Math.abs(ale) * 0.001, 1);
+  return { ok: difference <= limit, relative: ale ? difference / ale : 0 };
 }
 
 // Loss thresholds and the probability that annual loss strictly exceeds each.

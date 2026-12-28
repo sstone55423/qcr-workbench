@@ -1,5 +1,5 @@
 // Display formatting shared by pages and charts.
-export { formatCurrency } from '@/lib/qcr/reporting';
+export { formatCurrency, formatRate } from '@/lib/qcr/reporting';
 
 // Compact axis-tick money: $1.2M, $350K, $900.
 export function formatCompactCurrency(value) {

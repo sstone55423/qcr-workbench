@@ -15,14 +15,15 @@ const REDUCTIONS = [
   { key: 'secondary_loss_reduction', labelKey: 'treatments.secondaryLossReduction' },
 ];
 
-// v0 page 06 defaults
+// Everything starts at zero. A prefilled reduction is an assumption the user
+// never made, and it is easy to miss when only one slider is being set.
 const DEFAULTS = {
   name: '',
-  annual_cost: 150000,
-  frequency_reduction: 0.15,
-  vulnerability_reduction: 0.35,
-  primary_loss_reduction: 0.2,
-  secondary_loss_reduction: 0.1,
+  annual_cost: 0,
+  frequency_reduction: 0,
+  vulnerability_reduction: 0,
+  primary_loss_reduction: 0,
+  secondary_loss_reduction: 0,
 };
 
 // `draft` optionally pre-fills create mode (e.g. an AI-suggested treatment the
@@ -35,9 +36,9 @@ export default function TreatmentForm({ open, treatment, draft = null, onClose, 
     if (open) {
       setForm(treatment ? { ...treatment }
         : draft ? { ...DEFAULTS, ...draft }
-        : { ...DEFAULTS, name: t('treatments.defaultName') });
+        : { ...DEFAULTS });
     }
-  }, [open, treatment, draft, t]);
+  }, [open, treatment, draft]);
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
@@ -49,7 +50,7 @@ export default function TreatmentForm({ open, treatment, draft = null, onClose, 
         <div className="space-y-5 py-2">
           <div>
             <label className="text-sm font-medium mb-1.5 block">{t('treatments.name')}</label>
-            <Input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
+            <Input placeholder={t('treatments.defaultName')} value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
           </div>
           <div>
             <label className="text-sm font-medium mb-1.5 block">{t('treatments.annualCost')}</label>

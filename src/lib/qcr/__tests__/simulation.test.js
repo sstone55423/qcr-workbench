@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
+import { agreementWithAle,
   simulateAnnualLoss, exceedanceCurve, histogramBins, currentSimulation, hasOutdatedSimulation,
   SIMULATION_MODEL_VERSION, EXACT_EVENTS_PER_YEAR,
 } from '@/lib/qcr/simulation';
@@ -217,5 +217,16 @@ describe('histogramBins', () => {
     const { binWidth, counts } = histogramBins(new Float64Array(500), 60);
     expect(binWidth).toBe(1);
     expect(counts.every((c) => c === 0)).toBe(true);
+  });
+});
+
+describe('agreementWithAle', () => {
+  it('flags a gap that sampling error cannot explain', () => {
+    // The gap students reported from model 1: $597,380 against a $489,853 ALE.
+    expect(agreementWithAle({ mean: 597380, standard_error: 15000 }, 489853).ok).toBe(false);
+    expect(agreementWithAle({ mean: 495000, standard_error: 15000 }, 489853).ok).toBe(true);
+  });
+  it('says nothing about a result saved without a standard error', () => {
+    expect(agreementWithAle({ mean: 1 }, 2)).toBeNull();
   });
 });

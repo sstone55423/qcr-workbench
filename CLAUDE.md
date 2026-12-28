@@ -38,6 +38,9 @@ load-bearing: Theme → Vault (the gate) → I18n → Project.
   bins + exceedance points. The array is recomputable (seeded RNG).
 - **Treatment results are never stored** — recomputed from the current FAIR
   model at render.
+- **Never prefill an assumption.** New treatments start at zero, and the report
+  prints every input, the run settings, the treatment's percentages and a sample
+  label, so nothing in a result is invisible to its reader.
 - **The simulation model is versioned** (`SIMULATION_MODEL_VERSION` in
   `src/lib/qcr/simulation.js`). Version 2 (decided 2026-12-27) replaced the v0
   port: it samples a true modified PERT (Beta shape from the most likely
@@ -85,5 +88,6 @@ scenarios" → walk the 7 steps via the stepper links (not page.goto — reload
 locks the vault). Reference numbers for the `ransomware` sample: deterministic
 ALE **$611,274**; simulated mean (20k iters, seed 42) **$607,907**, which is
 the ALE to within sampling error — if the two ever sit more than a couple of
-percent apart, the sampler is wrong; default treatment → residual $276,000,
+percent apart, the sampler is wrong; a $150,000 treatment with 15/35/20/10%
+reductions (typed in; the form starts at zero) → residual $276,000,
 net benefit $185,275, ROC 124%.
