@@ -94,7 +94,12 @@ export default defineConfig({
         globIgnores: ['**/webllm-*.js'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/assets\//],
+        // The app shell answers a navigation for client routes (e.g. /privacy),
+        // which is what makes the SPA work offline. It must NOT answer for the
+        // Worker's own paths: a browser opening /mcp (or /api/*, or an OAuth
+        // probe) has to reach the Worker and see its real reply — a 405, JSON,
+        // or the OAuth 404 — not the SPA's client-side "Page Not Found".
+        navigateFallbackDenylist: [/^\/assets\//, /^\/mcp(\/|$)/, /^\/api\//, /^\/\.well-known\//],
         // Fonts are now self-hosted and precached via globPatterns (woff2), so
         // the former Google Fonts runtime-caching rules are gone.
         runtimeCaching: [
