@@ -295,7 +295,7 @@ export default function LockScreen({ stores, onUnlock, onCreate, onRestore, onDe
             Scott Thomas Stone
           </a>
         </p>
-        <p>Free and open source under the MIT License</p>
+        <p>All rights reserved.</p>
         <p>
           Support:{' '}
           <a href={`mailto:${APP_SUPPORT_EMAIL}`} className="text-primary hover:underline">

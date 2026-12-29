@@ -271,7 +271,7 @@ export default {
   "help.supportKofi": "Ko-fi",
   "help.supportLink": "GitHub Sponsors",
   "help.supportOr": "veya",
-  "help.supportText": "MIT Lisansı altında ücretsiz ve açık kaynaklıdır. En çok atıf takdir edilir — dilerseniz geliştirmeyi şu platformlarda da destekleyebilirsiniz:",
+  "help.supportText": "Tüm hakları saklıdır. En çok atıf takdir edilir — dilerseniz geliştirmeyi şu platformlarda da destekleyebilirsiniz:",
   "help.title": "Yardım ve Hakkında",
 
   // home
