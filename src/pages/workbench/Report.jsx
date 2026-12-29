@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -10,6 +10,7 @@ import { compareTreatment } from '@/lib/qcr/treatments';
 import { toleranceStatus } from '@/lib/qcr/tolerance';
 import { executiveSummary } from '@/lib/qcr/reporting';
 import { currentSimulation, hasOutdatedSimulation, agreementWithAle } from '@/lib/qcr/simulation';
+import { simulateResidual } from '@/lib/qcr/residual';
 import { fairNumbersEqual } from '@/lib/qcr/scenarioStore';
 import { findSampleById } from '@/data/sampleLibraries';
 import { narrativeIsStale } from '@/lib/qcr/aiFeatures';
@@ -55,6 +56,18 @@ export default function Report() {
   // still shows it, flagged).
   const narrative = narrativeIsStale(scenario) ? null : scenario.ai_narrative;
   const sample = scenario.sample_id ? findSampleById(scenario.sample_id) : null;
+
+  // Report residual tail: recomputed from the current model at the saved seed,
+  // capped at 50,000 iterations so opening the report cannot freeze the page
+  // after a million-year run. Both sides use the same capped run, so the
+  // comparison is like-for-like; the saved baseline table above is unchanged.
+  const REPORT_RESIDUAL_MAX = 50000;
+  const residualIterations = saved ? Math.max(100, Math.min(saved.params.iterations, REPORT_RESIDUAL_MAX)) : 0;
+  const residualRun = useMemo(() => {
+    if (!saved || !selected?.treatment) return null;
+    return simulateResidual(scenario.fair, selected.treatment, residualIterations, saved.params.seed, 'most_likely');
+  }, [saved, selected?.treatment, scenario.fair, residualIterations]);
+
   const details = {
     sample: !scenario.sample_id ? null
       : sample && fairNumbersEqual(sample.fair, scenario.fair) ? 'untouched' : 'edited',
@@ -62,6 +75,13 @@ export default function Report() {
     run: saved ? { ...saved.params, date: new Date(saved.computed_at).toLocaleString() } : null,
     agreement: simulation ? agreementWithAle(simulation, expected.ale) : null,
     treatment: selected?.treatment || null,
+    residual: residualRun ? {
+      baseline: residualRun.baseline,
+      residual: residualRun.residual,
+      caseName: residualRun.caseName,
+      iterations: residualIterations,
+      seed: saved.params.seed,
+    } : null,
   };
   const markdown = executiveSummary(scenario, expected, simulation, selected?.comparison || null, narrative, t, tolerance, details);
 

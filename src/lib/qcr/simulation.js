@@ -91,8 +91,6 @@ export function simulateAnnualLoss(fair, iterations = DEFAULT_ITERATIONS, seed =
   const meanSecondary = pertMean(fair.secondary_loss);
 
   const annualLosses = new Float64Array(iterations);
-  let zeroCount = 0;
-  let sum = 0;
   for (let i = 0; i < iterations; i++) {
     const pSecondary = clamp01(secondaryProbability[i]);
     // Step 2 — how many loss events this year.
@@ -109,10 +107,23 @@ export function simulateAnnualLoss(fair, iterations = DEFAULT_ITERATIONS, seed =
       loss = Math.max(0, events * perEvent + Math.sqrt(events / drawn) * (loss - drawn * perEvent));
     }
     annualLosses[i] = loss;
-    sum += loss;
-    if (loss === 0) zeroCount += 1;
   }
 
+  return summarizeAnnualLosses(annualLosses);
+}
+
+// Summary statistics for a set of simulated annual losses. Separated from
+// simulateAnnualLoss so a loss transformation (e.g. insurance cover applied
+// year by year) can reuse the same definitions and agree with the baseline.
+export function summarizeAnnualLosses(annualLosses) {
+  const iterations = annualLosses.length;
+  let sum = 0;
+  let zeroCount = 0;
+  for (let i = 0; i < iterations; i++) {
+    const x = annualLosses[i];
+    sum += x;
+    if (x === 0) zeroCount += 1;
+  }
   const mean = sum / iterations;
   let squares = 0;
   for (let i = 0; i < iterations; i++) squares += (annualLosses[i] - mean) ** 2;
@@ -120,7 +131,7 @@ export function simulateAnnualLoss(fair, iterations = DEFAULT_ITERATIONS, seed =
   return {
     annualLosses,
     mean,
-    standard_error: Math.sqrt(squares / (iterations - 1) / iterations),
+    standard_error: iterations > 1 ? Math.sqrt(squares / (iterations - 1) / iterations) : 0,
     median: percentile(annualLosses, 50),
     percentile_90: percentile(annualLosses, 90),
     percentile_95: percentile(annualLosses, 95),

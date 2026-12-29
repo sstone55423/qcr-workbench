@@ -79,10 +79,12 @@ test('vault → sample library → workbench reference numbers hold', async ({ p
   await page.getByRole('link', { name: /^7\s*Report$/ }).click();
   const report = page.locator('.print-report');
   await expect(report.getByText(/Built-in sample/)).toBeVisible();
-  await expect(report.getByText(/20,000 iterations, seed 42/)).toBeVisible();
+  await expect(report.getByText(/Computed with 20,000 iterations, seed 42/)).toBeVisible();
   await expect(report.getByRole('cell', { name: '65%', exact: true })).toBeVisible();
   await expect(report.getByRole('row', { name: /Vulnerability reduction 50%/ })).toBeVisible();
   await expect(report.getByRole('row', { name: /Threat frequency reduction 0%/ })).toBeVisible();
+  await expect(report.getByText(/Residual simulation — Half vulnerability/)).toBeVisible();
+  await expect(report.getByText(/Residual run: 20,000 iterations, seed 42/)).toBeVisible();
 
   // The app should surface no uncaught errors across the whole flow.
   expect(pageErrors).toEqual([]);

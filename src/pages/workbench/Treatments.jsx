@@ -10,6 +10,7 @@ import MetricCardRow from '@/components/workbench/MetricCardRow';
 import TreatmentForm from '@/components/workbench/TreatmentForm';
 import TreatmentSuggestions from '@/components/workbench/TreatmentSuggestions';
 import TreatmentPortfolio from '@/components/workbench/TreatmentPortfolio';
+import ResidualSimulationPanel from '@/components/workbench/ResidualSimulationPanel';
 import ChartCard from '@/components/charts/ChartCard';
 import TreatmentComparisonBar from '@/components/charts/TreatmentComparisonBar';
 import { Button } from '@/components/ui/button';
@@ -119,9 +120,19 @@ export default function Treatments() {
                       </Button>
                     </div>
                   </div>
-                  <p className="text-xs text-muted-foreground mb-2">
-                    {t('treatments.cardCost', { cost: formatCurrency(treatment.annual_cost) })}
-                  </p>
+                  <div className="flex items-center gap-1.5 mb-2 flex-wrap">
+                    {treatment.type && treatment.type !== 'control' && (
+                      <Badge className="text-[10px]" variant="outline">
+                        {t(treatment.type === 'insurance' ? 'treatments.typeInsurance' : 'treatments.typeAvoid')}
+                      </Badge>
+                    )}
+                    {treatment.alternative_to && (
+                      <Badge className="text-[10px]" variant="outline">{t('treatments.alternativeBadge')}</Badge>
+                    )}
+                    <span className="text-xs text-muted-foreground">
+                      {t('treatments.cardCost', { cost: formatCurrency(treatment.annual_cost) })}
+                    </span>
+                  </div>
                   <Badge className="text-xs" variant={c.netBenefit >= 0 ? 'secondary' : 'destructive'}>
                     {t('treatments.cardNet', { value: formatCurrency(c.netBenefit) })}
                   </Badge>
@@ -148,10 +159,21 @@ export default function Treatments() {
                   {t('treatments.roc', { value: formatPercent(comparison.returnOnControl, 0) })}
                 </p>
               )}
+              {selected.type === 'insurance' && (
+                <p className="text-sm text-muted-foreground">{t('treatments.insuranceCompareNote')}</p>
+              )}
             </>
           )}
 
           <TreatmentPortfolio scenario={scenario} treatments={treatments} />
+
+          {selected && (
+            <ResidualSimulationPanel
+              key={`${selected.id}-${selected.updated_date || ''}-${selected.type || 'control'}`}
+              scenario={scenario}
+              treatment={selected}
+            />
+          )}
         </>
       )}
 
@@ -170,8 +192,8 @@ export default function Treatments() {
         </Button>
       </div>
 
-      <TreatmentForm open={showCreate} treatment={null} draft={draft} onClose={closeCreate} onSubmit={handleCreate} saving={saving} />
-      <TreatmentForm open={!!editTarget} treatment={editTarget} onClose={() => setEditTarget(null)} onSubmit={handleEdit} saving={saving} />
+      <TreatmentForm open={showCreate} treatment={null} draft={draft} otherTreatments={treatments} onClose={closeCreate} onSubmit={handleCreate} saving={saving} />
+      <TreatmentForm open={!!editTarget} treatment={editTarget} otherTreatments={treatments} onClose={() => setEditTarget(null)} onSubmit={handleEdit} saving={saving} />
     </div>
   );
 }

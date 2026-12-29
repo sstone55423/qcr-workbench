@@ -101,14 +101,22 @@ export const fairSchema = {
 
 export const treatmentSchema = {
   type: 'object',
-  description: 'A control/treatment: an annual cost and fractional (0–1) reductions of each factor.',
+  description: 'A treatment: a control (default; fractional 0–1 reductions of each FAIR factor), an insurance policy (retention, limit, annual premium as annual_cost), or avoid (residual loss zero; annual_cost is the cost of avoiding). Controls may give effectiveness_low / effectiveness_most_likely / effectiveness_high as multipliers (0–1.5) on the stated reductions; most_likely is used for the deterministic comparison. alternative_to marks a treatment as an alternative case of another (they are never combined).',
   properties: {
     name: { type: 'string' },
-    annual_cost: { type: 'number', description: 'Annual cost of the control (currency)' },
+    type: { type: 'string', enum: ['control', 'insurance', 'avoid'] },
+    annual_cost: { type: 'number', description: 'Annual cost (or insurance premium / cost of avoiding) (currency)' },
     frequency_reduction: { type: 'number', description: 'Fractional TEF reduction, 0–1' },
     vulnerability_reduction: { type: 'number', description: 'Fractional vulnerability reduction, 0–1' },
     primary_loss_reduction: { type: 'number', description: 'Fractional primary-loss reduction, 0–1' },
     secondary_loss_reduction: { type: 'number', description: 'Fractional secondary-loss reduction, 0–1' },
+    secondary_loss_probability_reduction: { type: 'number', description: 'Fractional secondary-loss probability reduction, 0–1' },
+    effectiveness_low: { type: 'number', description: 'Multiplier on the stated reductions in the low-effectiveness case, 0–1.5 (default 1)' },
+    effectiveness_most_likely: { type: 'number', description: 'Multiplier in the most-likely case, 0–1.5 (default 1)' },
+    effectiveness_high: { type: 'number', description: 'Multiplier in the high-effectiveness case, 0–1.5 (default 1)' },
+    retention: { type: 'number', description: 'Insurance retention (deductible) (currency)' },
+    limit: { type: 'number', description: 'Insurance coverage limit (currency)' },
+    alternative_to: { type: 'string', description: 'Id of another treatment this one is an alternative to (excluded from combined sets)' },
   },
   required: ['annual_cost'],
 };
