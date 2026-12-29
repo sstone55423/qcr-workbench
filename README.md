@@ -105,7 +105,7 @@ npm run build && npx wrangler pages deploy dist --project-name qcr-workbench
 
 ## License & citation
 
-© 2026 Scott Thomas Stone. Free for research, education, and personal use.
+© 2026 Scott Thomas Stone. All rights reserved.
 Citation formats are in `CITATION.cff` and under Help in the app.
 
 Third-party dependency licenses (all permissive) are inventoried in

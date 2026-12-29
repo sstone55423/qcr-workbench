@@ -271,7 +271,7 @@ export default {
   "help.supportKofi": "Ko-fi",
   "help.supportLink": "GitHub Sponsors",
   "help.supportOr": "o",
-  "help.supportText": "Software libre y de código abierto bajo la Licencia MIT. La cita es lo que más se agradece; también puedes apoyar el desarrollo, de forma opcional, a través de",
+  "help.supportText": "Todos los derechos reservados. La cita es lo que más se agradece; también puedes apoyar el desarrollo, de forma opcional, a través de",
   "help.title": "Ayuda y acerca de",
 
   // home

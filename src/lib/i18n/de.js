@@ -271,7 +271,7 @@ export default {
   "help.supportKofi": "Ko-fi",
   "help.supportLink": "GitHub Sponsors",
   "help.supportOr": "oder",
-  "help.supportText": "Kostenlos und quelloffen unter der MIT-Lizenz. Eine Zitation wird am meisten geschätzt — optional können Sie die Entwicklung auch unterstützen über",
+  "help.supportText": "Alle Rechte vorbehalten. Eine Zitation wird am meisten geschätzt — optional können Sie die Entwicklung auch unterstützen über",
   "help.title": "Hilfe & Info",
 
   // home
