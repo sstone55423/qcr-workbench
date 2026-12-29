@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useI18n } from '@/lib/I18nContext';
-import { compareTreatmentSet, optimizeTreatments } from '@/lib/qcr/treatments';
+import { compareTreatmentSet, optimizeTreatments, hasConflictingAlternatives } from '@/lib/qcr/treatments';
 import { formatCurrency, formatPercent } from '@/lib/qcr/format';
 import MetricCardRow from '@/components/workbench/MetricCardRow';
 import { Button } from '@/components/ui/button';
@@ -22,7 +22,13 @@ export default function TreatmentPortfolio({ scenario, treatments }) {
     () => treatments.filter((x) => selectedIds.includes(x.id)),
     [treatments, selectedIds],
   );
-  const combined = selected.length >= 2 ? compareTreatmentSet(scenario.fair, selected) : null;
+  let combined = null;
+  let combinedBlocked = null;
+  if (selected.length >= 2) {
+    if (hasConflictingAlternatives(selected)) combinedBlocked = 'tp.alternativesConflict';
+    else if (selected.some((t) => (t.type || 'control') === 'insurance')) combinedBlocked = 'tp.insuranceOnly';
+    else combined = compareTreatmentSet(scenario.fair, selected);
+  }
 
   const toggle = (id) => setSelectedIds((ids) =>
     ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
@@ -66,7 +72,10 @@ export default function TreatmentPortfolio({ scenario, treatments }) {
               checked={selectedIds.includes(treatment.id)}
               onCheckedChange={() => toggle(treatment.id)}
             />
-            <span className="flex-1 min-w-0 truncate">{treatment.name}</span>
+            <span className="flex-1 min-w-0 truncate">
+              {treatment.name}
+              {treatment.alternative_to && <span className="text-xs text-muted-foreground"> · {t('treatments.alternativeBadge')}</span>}
+            </span>
             <span className="text-xs text-muted-foreground tabular-nums shrink-0">
               {t('treatments.cardCost', { cost: formatCurrency(treatment.annual_cost) })}
             </span>
@@ -89,7 +98,9 @@ export default function TreatmentPortfolio({ scenario, treatments }) {
         <span className="text-xs text-muted-foreground pb-2.5">{t('tp.selected', { count: selectedIds.length })}</span>
       </div>
 
-      {combined ? (
+      {combinedBlocked ? (
+        <p className="text-xs text-destructive">{t(combinedBlocked)}</p>
+      ) : combined ? (
         <>
           <MetricCardRow
             items={[

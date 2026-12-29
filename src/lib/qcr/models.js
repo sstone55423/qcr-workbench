@@ -42,23 +42,49 @@ export function validateFairModel(fair) {
   return fair;
 }
 
-const REDUCTION_FIELDS = [
+export const REDUCTION_FIELDS = [
   'frequency_reduction',
   'vulnerability_reduction',
   'primary_loss_reduction',
   'secondary_loss_reduction',
+  'secondary_loss_probability_reduction',
 ];
+
+export const TREATMENT_TYPES = ['control', 'insurance', 'avoid'];
+export const EFFECTIVENESS_FIELDS = ['effectiveness_low', 'effectiveness_most_likely', 'effectiveness_high'];
+export const MAX_EFFECTIVENESS = 1.5;
 
 export function validateTreatment(treatment) {
   const cost = treatment?.annual_cost;
   if (typeof cost !== 'number' || !Number.isFinite(cost) || cost < 0) {
     throw new Error('annual cost must be a non-negative number');
   }
+  const type = treatment?.type ?? 'control';
+  if (!TREATMENT_TYPES.includes(type)) {
+    throw new Error(`treatment type must be one of: ${TREATMENT_TYPES.join(', ')}`);
+  }
   for (const field of REDUCTION_FIELDS) {
     const value = treatment[field] ?? 0;
     if (typeof value !== 'number' || value < 0 || value > 1) {
       throw new Error(`${field.replaceAll('_', ' ')} must be between 0 and 1`);
     }
+  }
+  for (const field of EFFECTIVENESS_FIELDS) {
+    const value = treatment[field] ?? 1;
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > MAX_EFFECTIVENESS) {
+      throw new Error(`${field.replaceAll('_', ' ')} must be between 0 and ${MAX_EFFECTIVENESS}`);
+    }
+  }
+  if (type === 'insurance') {
+    for (const field of ['retention', 'limit']) {
+      const value = treatment[field] ?? 0;
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+        throw new Error(`insurance ${field} must be a non-negative number`);
+      }
+    }
+  }
+  if (treatment?.alternative_to !== undefined && treatment.alternative_to !== null && typeof treatment.alternative_to !== 'string') {
+    throw new Error('alternative_to must be a treatment id or null');
   }
   return treatment;
 }

@@ -7,6 +7,7 @@ import { translate } from '@/lib/i18n';
 import { APP_VERSION } from '@/lib/citation';
 import { FAIR_FACTORS, PROBABILITY_FACTORS } from '@/lib/qcr/models';
 import { FACTOR_LABEL_KEYS } from '@/lib/qcr/sensitivity';
+import { residualMeasures } from '@/lib/qcr/residual';
 
 export function formatCurrency(value) {
   return '$' + Math.round(value).toLocaleString('en-US');
@@ -26,7 +27,20 @@ const REDUCTION_LABELS = [
   ['vulnerability_reduction', 'treatments.vulnerabilityReduction'],
   ['primary_loss_reduction', 'treatments.primaryLossReduction'],
   ['secondary_loss_reduction', 'treatments.secondaryLossReduction'],
+  ['secondary_loss_probability_reduction', 'treatments.slpReduction'],
 ];
+
+const TYPE_LABELS = {
+  control: 'treatments.typeControl',
+  insurance: 'treatments.typeInsurance',
+  avoid: 'treatments.typeAvoid',
+};
+
+const CASE_LABELS = {
+  low: 'residual.caseLow',
+  most_likely: 'residual.caseMostLikely',
+  high: 'residual.caseHigh',
+};
 
 function formatFactor(factor, value) {
   if (PROBABILITY_FACTORS.includes(factor)) return tidyPct(value);
@@ -110,15 +124,64 @@ export function executiveSummary(scenario, expected, simulation = null, treatmen
     );
     const chosen = details.treatment;
     if (chosen) {
+      const type = chosen.type || 'control';
+      const name = oneLine(chosen.name).replaceAll('|', '/');
+      const costKey = type === 'insurance' ? 'treatments.premium'
+        : type === 'avoid' ? 'treatments.avoidCost' : 'treatments.annualCost';
+      const rows = [];
+      if (chosen.alternative_to) rows.push(`| ${t('treatments.alternativeTo')} | ${t('treatments.alternativeBadge')} |`);
+      rows.push(`| ${t(costKey)} | ${c(chosen.annual_cost)} |`);
+      if (type === 'control') {
+        rows.push(...REDUCTION_LABELS.map(([field, key]) => `| ${t(key)} | ${tidyPct(chosen[field] || 0)} |`));
+        rows.push(`| ${t('treatments.effectivenessTitle')} | ${t('xr.effectiveness', {
+          low: tidyPct(chosen.effectiveness_low ?? 1),
+          mostLikely: tidyPct(chosen.effectiveness_most_likely ?? 1),
+          high: tidyPct(chosen.effectiveness_high ?? 1),
+        })} |`);
+      }
+      if (type === 'insurance') {
+        rows.push(`| ${t('treatments.retention')} | ${c(chosen.retention || 0)} |`);
+        rows.push(`| ${t('treatments.limit')} | ${c(chosen.limit || 0)} |`);
+      }
+      rows.push(`| ${t('treatments.residualAle')} | ${c(treatment.residualAle)} |`);
       lines.push(
         '',
-        `| ${t('xr.colMeasure')} | ${oneLine(chosen.name).replaceAll('|', '/')} |`,
+        t('xr.treatmentName', { name, type: t(TYPE_LABELS[type] || TYPE_LABELS.control) }),
+        '',
+        `| ${t('xr.colMeasure')} | ${name} |`,
         '|---|---:|',
-        `| ${t('treatments.annualCost')} | ${c(chosen.annual_cost)} |`,
-        ...REDUCTION_LABELS.map(([field, key]) => `| ${t(key)} | ${tidyPct(chosen[field] || 0)} |`),
-        `| ${t('treatments.residualAle')} | ${c(treatment.residualAle)} |`,
+        ...rows,
       );
+      if (type === 'insurance') lines.push('', t('xr.insuranceNote'));
+      if (type === 'avoid') lines.push('', t('xr.avoidNote'));
     }
+  }
+  if (details.residual) {
+    const { baseline, residual, caseName = 'most_likely', iterations, seed } = details.residual;
+    const chosen = details.treatment;
+    const name = chosen ? oneLine(chosen.name).replaceAll('|', '/') : '';
+    const measures = residualMeasures(baseline, residual, tolerance?.threshold ?? null);
+    const fmt = (row, value) => (row.isProbability ? pct1(value) : c(value));
+    lines.push(
+      '',
+      `### ${t('xr.residualTitle', { name })}`,
+      '',
+      t('xr.residualBody', { caseLabel: t(CASE_LABELS[caseName] || CASE_LABELS.most_likely) }),
+      '',
+      `| ${t('xr.colMeasure')} | ${t('residual.baseline')} | ${t('residual.residual')} | ${t('residual.change')} |`,
+      '|---|---:|---:|---:|',
+      ...measures.map((row) => {
+        const label = row.labelKey === 'residual.exceedanceRow'
+          ? t('residual.exceedanceRow', { threshold: c(row.threshold) })
+          : t(row.labelKey);
+        const delta = row.residual - row.baseline;
+        const deltaText = Math.abs(delta) < 1e-9 ? '—' : (delta < 0 ? '−' : '+') + fmt(row, Math.abs(delta));
+        return `| ${label} | ${fmt(row, row.baseline)} | ${fmt(row, row.residual)} | ${deltaText} |`;
+      }),
+      '',
+      t('xr.residualRun', { iterations: Number(iterations).toLocaleString('en-US'), seed }),
+    );
+    if ((chosen?.type || 'control') === 'insurance') lines.push('', t('residual.insuranceNote'));
   }
   const factors = FAIR_FACTORS.filter((factor) => scenario.fair?.[factor]);
   if (factors.length) {

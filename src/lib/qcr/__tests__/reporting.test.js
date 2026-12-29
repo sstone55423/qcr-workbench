@@ -111,6 +111,56 @@ describe('executiveSummary', () => {
     expect(report).toContain(`QCR Workbench ${APP_VERSION}`);
   });
 
+  it('prints treatment type, effectiveness cases and the residual distribution', () => {
+    const e = (minimum, most_likely, maximum) => ({ minimum, most_likely, maximum });
+    const full = { ...scenario, fair: {
+      threat_event_frequency: e(1, 3, 8), vulnerability: e(0.05, 0.15, 0.35),
+      primary_loss: e(1000, 2000, 9000), secondary_loss: e(0, 10, 20),
+      secondary_loss_probability: e(0.01, 0.1, 0.4),
+    } };
+    const losses = (values) => ({
+      annualLosses: new Float64Array(values), mean: 100, median: 100,
+      percentile_90: 100, percentile_95: 100, percentile_99: 100, max_loss: 100,
+      probability_of_zero_loss: 0,
+    });
+    const report = executiveSummary(full, expected, simulation,
+      { riskReduction: 30, netBenefit: 20, residualAle: 30 }, null, undefined, null, {
+        treatment: {
+          name: 'MFA', annual_cost: 10, type: 'control',
+          frequency_reduction: 0, vulnerability_reduction: 0.5,
+          primary_loss_reduction: 0, secondary_loss_reduction: 0,
+          secondary_loss_probability_reduction: 0.25,
+          effectiveness_low: 0.5, effectiveness_most_likely: 1, effectiveness_high: 1.2,
+        },
+        residual: {
+          baseline: losses([0, 200]), residual: losses([0, 100]),
+          caseName: 'low', iterations: 20000, seed: 42,
+        },
+      });
+    expect(report).toContain('**Treatment:** MFA (Control)');
+    expect(report).toContain('| Secondary-loss probability reduction | 25% |');
+    expect(report).toContain('Low 50% · Most likely 100% · High 120%');
+    expect(report).toContain('Residual simulation — MFA');
+    expect(report).toContain('Low effectiveness');
+    expect(report).toContain('20,000 iterations, seed 42');
+  });
+
+  it('describes insurance and avoid treatments in their own terms', () => {
+    const ins = executiveSummary(scenario, expected, null, { riskReduction: 5, netBenefit: 1, residualAle: 55 }, null, undefined, null, {
+      treatment: { name: 'Policy', annual_cost: 10, type: 'insurance', retention: 100, limit: 500 },
+    });
+    expect(ins).toContain('**Treatment:** Policy (Insurance)');
+    expect(ins).toContain('| Annual premium | $10 |');
+    expect(ins).toContain('| Retention (deductible) | $100 |');
+    expect(ins).toContain('Insurance residual ALE');
+    const avoid = executiveSummary(scenario, expected, null, { riskReduction: 5, netBenefit: 1, residualAle: 0 }, null, undefined, null, {
+      treatment: { name: 'Exit', annual_cost: 10, type: 'avoid' },
+    });
+    expect(avoid).toContain('**Treatment:** Exit (Avoid)');
+    expect(avoid).toContain('| Annual cost of avoiding | $10 |');
+    expect(avoid).toContain('Avoiding leaves no residual loss');
+  });
+
   it('prints rates so the calculation multiplies out', () => {
     expect(formatRate(0.180916667)).toBe('0.1809');
     expect(formatRate(0.0042)).toBe('0.0042');
