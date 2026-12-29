@@ -13,6 +13,7 @@
 
 let post = null;
 let delayMs = 0;
+let retryDelayMs = 500;
 let results = [];
 const record = (group, name, pass, detail) => results.push({ group, name, pass: !!pass, detail: detail || '' });
 const near = (a, b, tol) => Math.abs(a - b) <= tol;
@@ -22,24 +23,51 @@ const money = (x) => '$' + Math.round(x).toLocaleString('en-US');
 
 let rid = 1;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const MAX_ATTEMPTS = 3;
 async function rawPost(body) {
-  const { status, text } = await post(body);
-  let json = null;
-  try { json = JSON.parse(text); } catch { /* not JSON: the caller reports the status */ }
+  let last = { status: undefined, json: null, text: '' };
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    let status, text, threw = null;
+    try {
+      ({ status, text } = await post(body));
+    } catch (e) {
+      threw = e;
+    }
+    let json = null;
+    if (!threw && typeof text === 'string') {
+      try { json = JSON.parse(text); } catch { /* not JSON: retried, then reported */ }
+    }
+    last = { status, json, text: threw ? String(threw.message || threw) : text };
+    // A dropped connection, a rate-limit (429), an edge error (5xx) or a
+    // non-JSON body is a transient transport failure, not a wrong answer:
+    // back off and try again, so one blip cannot fail the run.
+    const transient = threw || status === 429 || status >= 500 || !json;
+    if (!transient || attempt === MAX_ATTEMPTS) break;
+    await sleep(retryDelayMs * attempt);
+  }
   if (delayMs) await sleep(delayMs);
-  return { status, json, text };
+  return last;
 }
 async function rpc(method, params) {
   return rawPost({ jsonrpc: '2.0', id: rid++, method, ...(params !== undefined ? { params } : {}) });
 }
-async function tool(name, args) {
+// One tools/call, reporting transport and tool errors without throwing.
+async function callTool(name, args) {
   const { status, json, text } = await rpc('tools/call', { name, arguments: args });
-  if (!json) return { error: `HTTP ${status}: ${text.slice(0, 140)}` };
+  if (!json) return { error: `HTTP ${status}: ${String(text).slice(0, 140)}` };
   if (json.error) return { error: `RPC ${json.error.code}: ${json.error.message}` };
   const c = json.result && json.result.content && json.result.content[0];
   let value = c && c.text;
   try { value = JSON.parse(c.text); } catch { /* a plain-text answer, such as a tool error */ }
   return { isError: !!(json.result && json.result.isError), value };
+}
+// A call whose answer the checks depend on. Throwing here lets a phase record
+// a clear failure and carry on, instead of dying on an undefined value.
+async function tool(name, args) {
+  const res = await callTool(name, args);
+  if (res.error) throw new Error(`${name}: ${res.error}`);
+  if (res.isError) throw new Error(`${name}: ${String(res.value).slice(0, 160)}`);
+  return res;
 }
 
 // ---------- independent oracle ----------
@@ -194,7 +222,6 @@ async function runCase(c) {
 
   // compute_ale
   const ale = await tool('compute_ale', { fair });
-  if (ale.error) { record(g, 'compute_ale', false, ale.error); return; }
   const A = ale.value; const o = oracleExpectedLoss(fair);
   record(g, 'compute_ale: ALE matches independent oracle', near(A.ale, round2(o.ale), 0.02), `mcp ${money(A.ale)} vs oracle ${money(o.ale)}`);
   record(g, 'compute_ale: LEF = TEF x Vulnerability', near(A.lef, o.lef, 1e-6) && near(A.lef, A.tef * A.vulnerability, 1e-6), `LEF ${A.lef}`);
@@ -273,6 +300,7 @@ async function runCase(c) {
 export async function runBattery(postFn, options = {}) {
   post = postFn;
   delayMs = options.delayMs || 0;
+  retryDelayMs = options.retryDelayMs ?? 500;
   results = [];
   rid = 1;
 
@@ -285,11 +313,11 @@ export async function runBattery(postFn, options = {}) {
   record('surface', 'tools/list exposes the 8 documented tools', JSON.stringify(names) === JSON.stringify(expected), names.join(', '));
   const ping = await rpc('ping');
   record('surface', 'ping responds', ping.json && ping.json.result !== undefined, '');
-  const unknown = await tool('no_such_tool', {});
+  const unknown = await callTool('no_such_tool', {});
   record('surface', 'unknown tool is rejected', !!unknown.error, unknown.error || 'no error');
-  const overCap = await tool('simulate_scenario', { fair: CASES[0].fair, iterations: 100000 });
+  const overCap = await callTool('simulate_scenario', { fair: CASES[0].fair, iterations: 100000 });
   record('surface', 'simulate >50k iterations is refused (remote cap)', overCap.isError === true, String(overCap.value).slice(0, 90));
-  const underMin = await tool('simulate_scenario', { fair: CASES[0].fair, iterations: 99 });
+  const underMin = await callTool('simulate_scenario', { fair: CASES[0].fair, iterations: 99 });
   record('surface', 'simulate <100 iterations is refused', underMin.isError === true, String(underMin.value).slice(0, 90));
   const batch2 = await rawPost([{ jsonrpc: '2.0', id: 1, method: 'tools/list' }, { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'compute_ale', arguments: { fair: CASES[0].fair } } }]);
   record('surface', 'JSON-RPC batch of 2 is answered in order', Array.isArray(batch2.json) && batch2.json.length === 2, '');
@@ -297,7 +325,15 @@ export async function runBattery(postFn, options = {}) {
   record('surface', 'batch over the limit of 10 is refused', !!(batch11.json && batch11.json.error), batch11.json && batch11.json.error && batch11.json.error.message);
 
   // ---- the three cases ----
-  for (const c of CASES) await runCase(c);
+  for (const c of CASES) {
+    try {
+      await runCase(c);
+    } catch (e) {
+      // A transport failure that survived the retries, or a tool error. Record
+      // it against the case and keep going, so the run reports every failure.
+      record(c.name, 'case did not complete', false, e.message);
+    }
+  }
 
   // calibrate_estimate round trip
   const ranges = [
@@ -306,43 +342,51 @@ export async function runBattery(postFn, options = {}) {
     { lower: 1000000, upper: 4000000 },
   ];
   for (const rg of ranges) {
-    const cal = await tool('calibrate_estimate', rg);
-    const C = cal.value;
-    if (!C || C.minimum === undefined) { record('calibration', 'calibrate: ' + JSON.stringify(rg), false, cal.error || JSON.stringify(C)); continue; }
-    const e = { minimum: C.minimum, most_likely: C.most_likely, maximum: C.maximum };
-    const lo = pertCdfIndep(rg.lower, e); const hi = pertCdfIndep(rg.upper, e);
-    const tag = `range ${rg.lower}-${rg.upper}`;
-    record('calibration', 'calibrate: ' + tag + ' puts 5%/95% at the stated ends', Math.abs(lo - 0.05) < 0.005 && Math.abs(hi - 0.95) < 0.005, `P(lower)=${lo.toFixed(4)} P(upper)=${hi.toFixed(4)} exact=${C.exact} est={${C.minimum}, ${C.most_likely}, ${C.maximum}}`);
+    const tag = `calibrate: range ${rg.lower}-${rg.upper}`;
+    try {
+      const cal = await tool('calibrate_estimate', rg);
+      const C = cal.value;
+      if (!C || C.minimum === undefined) { record('calibration', tag, false, JSON.stringify(C)); continue; }
+      const e = { minimum: C.minimum, most_likely: C.most_likely, maximum: C.maximum };
+      const lo = pertCdfIndep(rg.lower, e); const hi = pertCdfIndep(rg.upper, e);
+      record('calibration', tag + ' puts 5%/95% at the stated ends', Math.abs(lo - 0.05) < 0.005 && Math.abs(hi - 0.95) < 0.005, `P(lower)=${lo.toFixed(4)} P(upper)=${hi.toFixed(4)} exact=${C.exact} est={${C.minimum}, ${C.most_likely}, ${C.maximum}}`);
+    } catch (e) {
+      record('calibration', tag, false, e.message);
+    }
   }
 
 
   // ---- published reference oracles ----
-  const docFair = {
-    threat_event_frequency: { minimum: 0.5, most_likely: 1, maximum: 3 },
-    vulnerability: { minimum: 0.1, most_likely: 0.3, maximum: 0.6 },
-    primary_loss: { minimum: 50000, most_likely: 150000, maximum: 600000 },
-    secondary_loss: { minimum: 10000, most_likely: 40000, maximum: 200000 },
-    secondary_loss_probability: { minimum: 0.1, most_likely: 0.3, maximum: 0.5 },
-  };
-  const docAle = await tool('compute_ale', { fair: docFair });
-  record('published figures', 'MCP-GUIDE worked example: ALE ~ $89,788', near(docAle.value.ale, 89788.19, 1.0), money(docAle.value.ale));
+  try {
+    const docFair = {
+      threat_event_frequency: { minimum: 0.5, most_likely: 1, maximum: 3 },
+      vulnerability: { minimum: 0.1, most_likely: 0.3, maximum: 0.6 },
+      primary_loss: { minimum: 50000, most_likely: 150000, maximum: 600000 },
+      secondary_loss: { minimum: 10000, most_likely: 40000, maximum: 200000 },
+      secondary_loss_probability: { minimum: 0.1, most_likely: 0.3, maximum: 0.5 },
+    };
+    const docAle = await tool('compute_ale', { fair: docFair });
+    record('published figures', 'MCP-GUIDE worked example: ALE ~ $89,788', near(docAle.value.ale, 89788.19, 1.0), money(docAle.value.ale));
 
-  const ransomFair = {
-    threat_event_frequency: { minimum: 0.2, most_likely: 0.7, maximum: 1.8 },
-    vulnerability: { minimum: 0.15, most_likely: 0.35, maximum: 0.65 },
-    primary_loss: { minimum: 350000, most_likely: 1300000, maximum: 4800000 },
-    secondary_loss: { minimum: 100000, most_likely: 800000, maximum: 3500000 },
-    secondary_loss_probability: { minimum: 0.1, most_likely: 0.3, maximum: 0.6 },
-  };
-  const rAle = await tool('compute_ale', { fair: ransomFair });
-  record('published figures', 'app reference ransomware: ALE = $611,274', near(rAle.value.ale, 611274.07, 1.0), money(rAle.value.ale));
-  record('published figures', 'app reference ransomware: LEF 0.29 / LM $2,083,889', near(rAle.value.lef, 0.293333, 1e-5) && near(rAle.value.lossMagnitude, 2083888.89, 1.0), `LEF ${rAle.value.lef} LM ${money(rAle.value.lossMagnitude)}`);
-  const rSim = await tool('simulate_scenario', { fair: ransomFair, iterations: 20000, seed: 42 });
-  record('published figures', 'app reference ransomware: simulated mean $607,907', near(rSim.value.mean, 607907, 1), money(rSim.value.mean));
-  record('published figures', 'app reference ransomware: P95 $3,357,320', near(rSim.value.percentile_95, 3357320, 1), money(rSim.value.percentile_95));
-  record('published figures', 'app reference ransomware: P(zero) ~ 75.2%', Math.abs(rSim.value.probability_of_zero_loss - 0.752) < 0.02, (100 * rSim.value.probability_of_zero_loss).toFixed(1) + '%');
-  const rTreat = await tool('evaluate_treatment', { fair: ransomFair, treatment: { annual_cost: 150000, frequency_reduction: 0.15, vulnerability_reduction: 0.35, primary_loss_reduction: 0.20, secondary_loss_reduction: 0.10 } });
-  record('published figures', 'app reference ransomware: residual ALE $276,000 / net $185,275 / ROC 1.24', near(rTreat.value.residualAle, 276000, 1) && near(rTreat.value.netBenefit, 185275, 1) && near(rTreat.value.returnOnControl, 1.24, 0.01), `residual ${money(rTreat.value.residualAle)} net ${money(rTreat.value.netBenefit)} ROC ${rTreat.value.returnOnControl}`);
+    const ransomFair = {
+      threat_event_frequency: { minimum: 0.2, most_likely: 0.7, maximum: 1.8 },
+      vulnerability: { minimum: 0.15, most_likely: 0.35, maximum: 0.65 },
+      primary_loss: { minimum: 350000, most_likely: 1300000, maximum: 4800000 },
+      secondary_loss: { minimum: 100000, most_likely: 800000, maximum: 3500000 },
+      secondary_loss_probability: { minimum: 0.1, most_likely: 0.3, maximum: 0.6 },
+    };
+    const rAle = await tool('compute_ale', { fair: ransomFair });
+    record('published figures', 'app reference ransomware: ALE = $611,274', near(rAle.value.ale, 611274.07, 1.0), money(rAle.value.ale));
+    record('published figures', 'app reference ransomware: LEF 0.29 / LM $2,083,889', near(rAle.value.lef, 0.293333, 1e-5) && near(rAle.value.lossMagnitude, 2083888.89, 1.0), `LEF ${rAle.value.lef} LM ${money(rAle.value.lossMagnitude)}`);
+    const rSim = await tool('simulate_scenario', { fair: ransomFair, iterations: 20000, seed: 42 });
+    record('published figures', 'app reference ransomware: simulated mean $607,907', near(rSim.value.mean, 607907, 1), money(rSim.value.mean));
+    record('published figures', 'app reference ransomware: P95 $3,357,320', near(rSim.value.percentile_95, 3357320, 1), money(rSim.value.percentile_95));
+    record('published figures', 'app reference ransomware: P(zero) ~ 75.2%', Math.abs(rSim.value.probability_of_zero_loss - 0.752) < 0.02, (100 * rSim.value.probability_of_zero_loss).toFixed(1) + '%');
+    const rTreat = await tool('evaluate_treatment', { fair: ransomFair, treatment: { annual_cost: 150000, frequency_reduction: 0.15, vulnerability_reduction: 0.35, primary_loss_reduction: 0.20, secondary_loss_reduction: 0.10 } });
+    record('published figures', 'app reference ransomware: residual ALE $276,000 / net $185,275 / ROC 1.24', near(rTreat.value.residualAle, 276000, 1) && near(rTreat.value.netBenefit, 185275, 1) && near(rTreat.value.returnOnControl, 1.24, 0.01), `residual ${money(rTreat.value.residualAle)} net ${money(rTreat.value.netBenefit)} ROC ${rTreat.value.returnOnControl}`);
+  } catch (e) {
+    record('published figures', 'published figures did not complete', false, e.message);
+  }
 
   return results;
 }
