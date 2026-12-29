@@ -1,11 +1,15 @@
-# CI gate + Cloudflare Pages deploy.
+# CI gate + Cloudflare Workers deploy.
 #
 # `gate` runs on every push and PR: typecheck, lint, unit tests, build.
 # `deploy` runs only on push to main, only after the gate is green, and only
 # when the Cloudflare secrets are configured — so forks and PRs never attempt
 # to deploy. Required repo secrets (Settings → Secrets and variables → Actions):
-#   CLOUDFLARE_API_TOKEN   — token with "Cloudflare Pages: Edit" permission
-#   CLOUDFLARE_ACCOUNT_ID  — the account that owns the qcr-workbench project
+#   CLOUDFLARE_API_TOKEN   — token with "Workers Scripts: Edit" permission
+#   CLOUDFLARE_ACCOUNT_ID  — the account that owns the qcr-workbench-v2 Worker
+# It deploys the Worker in wrangler.jsonc: the built SPA assets plus the public
+# /mcp and /api/health endpoints. This replaced the v1 static-only Cloudflare
+# Pages deploy — the custom domain is attached to the Worker, not a Pages
+# project, so `pages deploy` never updated the live site.
 name: ci
 
 on:
@@ -75,7 +79,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - name: Deploy to Cloudflare Pages
+      - name: Deploy Worker (SPA assets + /mcp) to Cloudflare
         # Skips cleanly (no failure) when the API token secret is absent, so
         # the workflow is safe to merge before the secrets are added.
         if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}
@@ -83,4 +87,4 @@ jobs:
         with:
           apiToken: ${{ env.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name qcr-workbench --branch main
+          command: deploy
